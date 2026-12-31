@@ -11,7 +11,7 @@ Liquid Glass controls for the web. Touch them, tune the glass, copy the code int
 Set up a control in the studio, press **Get the code** and paste the result. A slider looks like this:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.1.1/dist/glass-studio.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.1.2/dist/glass-studio.js"></script>
 
 <glass-slider min="0" max="100" value="50" label="Volume"></glass-slider>
 ```

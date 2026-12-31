@@ -7,6 +7,7 @@ const all = new Set();
 const refresh = () => all.forEach((el) => el.invalidate());
 for (const m of [dark, lessGlass, forced]) m.addEventListener('change', refresh);
 addEventListener('resize', refresh);
+document.fonts?.addEventListener('loadingdone', refresh);       // labels painted on canvas follow a web font that arrives late
 addEventListener('glass-context', () => setTimeout(refresh, 50));
 addEventListener('scroll', () => all.forEach((el) => el.hasAttribute('backdrop') && el.invalidate()), { capture: true, passive: true });
 new MutationObserver(refresh).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['data-theme'] });

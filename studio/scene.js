@@ -103,7 +103,7 @@ export class Scene {
   }
   type(W, H, c) {
     const { ctx } = this, size = Math.max(26, Math.min(44, W / 26)), line = size * 1.32;
-    ctx.fillStyle = c.ink; ctx.font = `600 ${size}px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif`; ctx.textBaseline = 'top';
+    ctx.fillStyle = c.ink; ctx.font = `600 ${size}px -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif`; ctx.textBaseline = 'top';
     const words = 'Light slows down when it enters glass and changes direction. Near a curved edge the angle grows, so the picture behind it is squeezed into a thin bright line. In the flat middle the ray goes straight through and nothing moves. Short waves bend a little more than long ones, which is why the edge splits white into colour. '.repeat(6).split(' ');
     let y = size * 0.6, row = '';
     for (const w of words) {

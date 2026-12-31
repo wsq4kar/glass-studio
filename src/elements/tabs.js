@@ -143,7 +143,7 @@ class GlassPicker extends GlassPanel {
 }
 
 const ATTRS = [...new Set([...PANEL_ATTRS, ...LENS_ATTRS, 'value', 'label'])];
-const FONT = '-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif';
+const FONT = '-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Helvetica Neue",Arial,sans-serif';
 
 export class GlassSegmented extends GlassPicker {
   static observedAttributes = ATTRS;

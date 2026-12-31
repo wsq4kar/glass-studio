@@ -75,7 +75,7 @@ export class GlassButton extends GlassPanel {
   static capsule = true;
   static look = { milk: 0.2, frost: 0.8, edge: 0.36, dispersion: 0.2 };
   constructor() {
-    super(`:host{height:48px;min-width:48px;font:590 17px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;vertical-align:middle}
+    super(`:host{height:48px;min-width:48px;font:590 17px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Helvetica Neue",Arial,sans-serif;vertical-align:middle}
       :host([disabled]){opacity:.4;pointer-events:none}.w{will-change:transform;touch-action:manipulation}
       button{all:unset;position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:100%;box-sizing:border-box;padding:0 var(--glass-pad,20px);color:inherit;cursor:default;white-space:nowrap}
       button:focus-visible{outline:3px solid color-mix(in srgb,var(--glass-focus,#0088ff) 55%,transparent);outline-offset:3px;border-radius:24px}`,

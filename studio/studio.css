@@ -1,8 +1,9 @@
-@font-face { font-family: Inter; src: url(../assets/inter/inter-latin-opsz-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+/* Apple devices use their own system font; everyone else gets Roboto (never Segoe UI through system-ui) */
+@font-face { font-family: Roboto; src: url(../assets/roboto/roboto-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 :root {
   --ink: #0b1f33; --ink2: rgba(28,56,86,.74); --line: rgba(30,90,150,.15); --sheet: rgba(255,255,255,.86); --press: rgba(120,120,128,.14); --accent: #0071e3; --code-s: #a3300f; --code-t: #0b57b0; --code-a: #6f3fb0;
   --gap: 20px; --side: 320px; --drawer: min(46vh, 400px);
-  color-scheme: light; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased;
+  color-scheme: light; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased;
 }
 :root[data-theme="dark"] { --ink: #fff; --ink2: rgba(235,235,245,.68); --line: rgba(235,235,245,.14); --sheet: rgba(20,32,47,.88); --press: rgba(120,120,128,.26); --accent: #2997ff; --code-s: #ff9f7a; --code-t: #7cc0ff; --code-a: #d0a8ff; color-scheme: dark; }
 * { box-sizing: border-box; }
@@ -15,6 +16,7 @@ a:focus-visible, .quiet:focus-visible, pre:focus-visible, .swatch:focus-visible,
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 .top { position: absolute; z-index: 2; left: 28px; right: calc(var(--side) + 2 * var(--gap) + 8px); top: 24px; display: flex; align-items: baseline; justify-content: space-between; color: var(--ink); }
 .stage[data-view="type"] .top, .stage[data-view="type"] .caption { visibility: hidden; }
+h1, h2 { font-family: ui-rounded, "SF Pro Rounded", -apple-system, "SF Pro Display", Roboto, "Helvetica Neue", Arial, sans-serif; }
 h1 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .top a { color: inherit; text-decoration: none; font-weight: 600; padding: 8px 4px; }
 .top a:hover { text-decoration: underline; text-underline-offset: 3px; }
