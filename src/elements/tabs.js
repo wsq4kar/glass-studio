@@ -20,6 +20,7 @@ function icon(svg, colour, w, h, done) {
 
 class GlassPicker extends GlassPanel {
   static capsule = true;
+  static look = { milk: 1, frost: 3, edge: 0.21, dispersion: 0.03 };
   constructor(css, content) {
     super(`:host{outline:none;touch-action:pan-y;cursor:default}:host([disabled]){opacity:.4;pointer-events:none}
       .c{display:flex}.over{position:absolute;inset:0}.over canvas{z-index:1}

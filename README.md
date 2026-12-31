@@ -11,7 +11,7 @@ Liquid Glass controls for the web. Touch them, tune the glass, copy the code int
 Set up a control in the studio, press **Get the code** and paste the result. A slider looks like this:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.1.0/dist/glass-studio.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.1.1/dist/glass-studio.js"></script>
 
 <glass-slider min="0" max="100" value="50" label="Volume"></glass-slider>
 ```
@@ -28,7 +28,7 @@ With a bundler: `npm install github:wsq4kar/glass-studio`, then `import 'glass-s
 | `<glass-panel>` | | `radius`, any content inside |
 
 Glass settings on every element: `refraction` `edge` `highlight` `tint` `scheme` (`light` or `dark`). Controls with a lens add
-`dispersion` `magnify` `lift` `stretch` `shade` `glow`; surfaces add `frost` `shadow` `clear`. Everything has a default, so an element
+`dispersion` `magnify` `lift` `stretch` `shade` `glow`; surfaces add `dispersion` `milk` `frost` `shade` `shadow` (more `milk` and `frost` keep text readable over busy content). Everything has a default, so an element
 without attributes already works. The controls take part in forms, answer the keyboard and tell screen readers their role and value.
 
 ## How close is it to Apple's?

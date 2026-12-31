@@ -140,7 +140,7 @@ vec3 body() {
 
   if (u_tint.a > 0.0) {
     float l = dot(seen, LUMA);
-    seen = mix(seen, clamp(u_tint.rgb * (0.86 + 0.2 * l), 0.0, 1.0), u_tint.a);
+    seen = mix(seen, clamp(u_tint.rgb * (0.86 + 0.2 * l), 0.0, 1.0), u_tint.a * mix(0.62, 1.0, smoothstep(0.0, 0.32, x)));   // coloured glass is thinner, so paler, at the rim
   }
 
   float up = -g_n.y;                            // 1 on the top edge, -1 on the bottom edge

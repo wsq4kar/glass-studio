@@ -3,12 +3,14 @@ import { Spring, clamp, reduceMotion } from '../engine/motion.js';
 import { displacementMap, refracts } from '../engine/refract.js';
 import { COMMON_ATTRS, GlassElement, rgba } from './base.js';
 
-export const PANEL_ATTRS = [...COMMON_ATTRS, 'refraction', 'edge', 'dispersion', 'frost', 'highlight', 'shade', 'shadow', 'radius', 'clear'];
+export const PANEL_ATTRS = [...COMMON_ATTRS, 'refraction', 'edge', 'dispersion', 'frost', 'highlight', 'shade', 'shadow', 'radius', 'clear', 'milk'];
 const PAD = 36;
 
 /** Sheet of glass behind any content. Content stays normal DOM. */
 export class GlassPanel extends GlassElement {
   static observedAttributes = PANEL_ATTRS;
+  /** Defaults per kind of surface. milk: 0 clear glass .. 1 the milky face of a bar. */
+  static look = { milk: 0.38, frost: 1.6, edge: 0.28, dispersion: 0.18 };
   constructor(css = '', content = '<div class="c"><slot></slot></div>') {
     super(`.w{position:relative;width:100%;height:100%;color:var(--glass-ink)}.bd{position:absolute;inset:0;pointer-events:none}
       .c{position:relative;height:100%;box-sizing:border-box}svg{position:absolute;width:0;height:0}${css}`,
@@ -24,7 +26,8 @@ export class GlassPanel extends GlassElement {
     const g = this.frame(this.box, PAD, PAD);
     if (!g) return;
     const { ctx } = this, S = Math.min(g.w, g.h), r = Math.min(this.radius, S / 2), clear = this.hasAttribute('clear');
-    const edge = this.num('edge', 0.21) * Math.min(S, 110), frost = this.num('frost', clear ? 0 : 3), amount = this.num('refraction', 1);
+    const look = this.constructor.look, milk = clear ? 0 : Math.min(1, Math.max(0, this.num('milk', look.milk)));
+    const edge = this.num('edge', look.edge) * Math.min(S, 110), frost = this.num('frost', clear ? 0 : look.frost), amount = this.num('refraction', 1);
     this.bd.style.borderRadius = `${r}px`;
     const tint = this.getAttribute('tint'), t = tint ? rgba(tint) : null, known = !this.plain && this.paintBackdrop(this.src.getContext('2d'), g);
     // label colour: the theme's on plain glass, the better of black and white on a tint
@@ -40,8 +43,8 @@ export class GlassPanel extends GlassElement {
     }
     const s = this.num('shadow', 1), tp = this.touch;
     if (drawGlass(ctx, g.W, g.H, g.dpr, {
-      cx: g.px + g.w / 2, cy: g.py + g.h / 2, w: g.w, h: g.h, radius: r, clear: clear ? 1 : 0, dark: this.dark, edge, refraction: amount,
-      frost: known ? frost : 0, dispersion: known ? this.num('dispersion', clear ? 0.12 : 0.03) : 0, light: this.num('highlight', 1), shade: this.num('shade', 1),
+      cx: g.px + g.w / 2, cy: g.py + g.h / 2, w: g.w, h: g.h, radius: r, clear: 1 - milk, dark: this.dark, edge, refraction: amount,
+      frost: known ? frost : 0, dispersion: known ? this.num('dispersion', look.dispersion) : 0, light: this.num('highlight', 1), shade: this.num('shade', 1),
       tint: t ? [t[0], t[1], t[2], t[3] * 0.92] : undefined, backdrop: known ? this.src : null, touch: tp && [tp.x + g.px, tp.y + g.py, this.lightUp?.x ?? 0],
       shadow: { y: 4, blur: 9, alpha: (this.dark ? 0.28 : 0.13) * s, line: this.dark ? 0.32 : 0.14 },
     }) === null) { this._tainted = true; this.invalidate(); }
@@ -70,6 +73,7 @@ export class GlassButton extends GlassPanel {
   static observedAttributes = [...PANEL_ATTRS, 'type', 'label', 'stretch'];
   static delegatesFocus = true;
   static capsule = true;
+  static look = { milk: 0.2, frost: 0.8, edge: 0.36, dispersion: 0.2 };
   constructor() {
     super(`:host{height:48px;min-width:48px;font:590 17px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;vertical-align:middle}
       :host([disabled]){opacity:.4;pointer-events:none}.w{will-change:transform;touch-action:manipulation}

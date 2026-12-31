@@ -3,12 +3,12 @@ import { icon } from './icons.js';
 
 const P = {
   refraction: ['Refraction', 0, 1.8, 1, 0.01], edge: ['Edge width', 0.05, 0.5, 0.21, 0.01], dispersion: ['Colour split', 0, 0.6, 0.12, 0.01],
-  magnify: ['Magnification', 0.8, 1.5, 1, 0.01], frost: ['Frost', 0, 12, 0, 0.1], highlight: ['Rim light', 0, 2, 1, 0.01], shade: ['Inner shade', 0, 2.5, 1, 0.01],
+  magnify: ['Magnification', 0.8, 1.5, 1, 0.01], frost: ['Frost', 0, 12, 0, 0.1], milk: ['Milk', 0, 1, 0.3, 0.01], highlight: ['Rim light', 0, 2, 1, 0.01], shade: ['Inner shade', 0, 2.5, 1, 0.01],
   glow: ['Colour glow', 0, 3, 1, 0.05], lift: ['Press size', 1, 2.2, 1.55, 0.01], stretch: ['Stretch', 0, 2, 1, 0.01], shadow: ['Shadow', 0, 3, 1, 0.05], radius: ['Corner radius', 0, 60, 32, 1],
 };
 const use = (names, over = {}) => names.map((n) => { const [label, min, max, def, step] = P[n]; return { name: n, label, min, max, def: over[n] ?? def, step }; });
 const LENS = ['refraction', 'edge', 'dispersion', 'magnify', 'lift', 'stretch', 'highlight', 'shade', 'glow'];
-const SHEET = ['refraction', 'edge', 'frost', 'highlight', 'shadow'];
+const SHEET = ['refraction', 'edge', 'dispersion', 'milk', 'frost', 'highlight', 'shade', 'shadow'];
 
 export const CATALOG = {
   slider: {
@@ -37,13 +37,13 @@ export const CATALOG = {
     act: (el, s) => s.form(el.value),
   },
   button: {
-    title: 'Button', icon: 'rectangle-horizontal', tag: 'glass-button', caption: 'Press it, then pull', params: use([...SHEET, 'stretch', 'radius'], { radius: 24, frost: 3 }).map((p) => (p.name === 'radius' ? { ...p, max: 24 } : p)), press: true, tint: '',
-    options: [{ name: 'clear', label: 'Clear glass', on: '' }], attrs: {}, event: 'click', inner: 'Make a wave',
+    title: 'Button', icon: 'rectangle-horizontal', tag: 'glass-button', caption: 'Press it, then pull', params: use([...SHEET, 'stretch', 'radius'], { radius: 24, milk: 0.2, frost: 0.8, edge: 0.36, dispersion: 0.2 }).map((p) => (p.name === 'radius' ? { ...p, max: 24 } : p)), press: true, tint: '',
+    options: [], attrs: {}, event: 'click', inner: 'Make a wave',
     act: (el, s) => { const r = el.getBoundingClientRect(); s.ripple(r.left + r.width / 2, r.top + r.height / 2, 30); },
   },
   panel: {
-    title: 'Panel', icon: 'credit-card', tag: 'glass-panel', caption: '', params: use([...SHEET, 'radius'], { frost: 3 }), tint: '',
-    options: [{ name: 'content', label: 'Content', choices: [['search', 'Search'], ['toolbar', 'Tools'], ['card', 'Card']], local: true }, { name: 'clear', label: 'Clear glass', on: '' }],
+    title: 'Panel', icon: 'credit-card', tag: 'glass-panel', caption: '', params: use([...SHEET, 'radius'], { milk: 0.38, frost: 1.6, edge: 0.28, dispersion: 0.18 }), tint: '',
+    options: [{ name: 'content', label: 'Content', choices: [['search', 'Search'], ['toolbar', 'Tools'], ['card', 'Card']], local: true }],
     attrs: {}, event: null,
     contents: {
       search: `\n  <label class="search">${icon('search')}<input type="search" placeholder="Wave, bulge, pinch, twist" aria-label="Search shapes"></label>\n`,
