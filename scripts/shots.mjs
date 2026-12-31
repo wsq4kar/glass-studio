@@ -4,6 +4,7 @@ import { serve } from '../tests/serve.mjs';
 const s = await serve(), b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const want = process.argv.slice(2);
 const jobs = {
+  grid: ['#c=switch&view=grid', 1440, 900, 'light', async (p) => { await p.waitForTimeout(2600); }],
   start: ['#c=slider', 1440, 900, 'light', async (p) => { await p.waitForTimeout(2600); }],
   dark: ['#c=tabs', 1440, 900, 'dark', async (p) => { await p.waitForTimeout(2500); await p.click('#hold glass-switch'); await p.waitForTimeout(900); }],
   code: ['#c=slider&refraction=1.4&ticks=5', 1440, 900, 'light', async (p) => { await p.waitForTimeout(1500); await p.click('#get'); await p.waitForTimeout(1500); }],

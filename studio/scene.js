@@ -1,5 +1,5 @@
-// The stage: a pale blue sheet with a grid that behaves like fabric. Straight lines make every bend of the glass
-// visible, and the controls really work on the sheet: cell size, dots, angle, shape, waves.
+// The stage: a pale blue sheet of dots or lines that behaves like fabric. A regular pattern makes every bend of the
+// glass visible, and the controls really work on the sheet: spacing, dots or lines, angle, shape, waves.
 import { Spring } from '../src/engine/motion.js';
 
 export const SHAPES = ['flat', 'wave', 'bulge', 'pinch', 'twist'];
@@ -11,7 +11,7 @@ const COLOURS = {
 export class Scene {
   constructor(canvas) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false });
-    this.to = { cell: 48, dots: 0, angle: 0, wave: 0, bulge: 0, pinch: 0, twist: 0, px: 0, py: 0 };
+    this.to = { cell: 48, dots: 1, angle: 0, wave: 0, bulge: 0, pinch: 0, twist: 0, px: 0, py: 0 };
     this.at = Object.fromEntries(Object.entries(this.to).map(([k, v]) => [k, new Spring(v)]));
     this.kind = 'grid'; this.shape = 'flat'; this.busy = 0; this.waves = [];
     this.origin = () => [canvas.clientWidth / 2, canvas.clientHeight / 2];
@@ -21,6 +21,8 @@ export class Scene {
     const d = Math.min(devicePixelRatio || 1, 2), c = this.canvas, w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d);
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   }
+  /** What lies behind the controls: 'dots', 'grid', 'plain' or 'type'. */
+  show(view) { this.kind = view === 'dots' ? 'grid' : view; if (view === 'dots' || view === 'grid') this.to.dots = view === 'dots' ? 1 : 0; this.wake(); }
   set(patch) { Object.assign(this.to, patch); this.wake(); }
   form(name) { this.shape = name; this.set(Object.fromEntries(SHAPES.slice(1).map((s) => [s, s === name ? 1 : 0]))); }
   /** A ring that runs through the sheet from a point (stage px). */
@@ -87,11 +89,12 @@ export class Scene {
     }
     ctx.globalAlpha = 1;
     if (v.dots > 0.01) for (const bold of [false, true]) {
+      // twice as dense as the lines: the smallest lens still holds a few dots
       ctx.beginPath(); ctx.fillStyle = c.bold;
-      const r = (bold ? 4 : 2.4) * Math.max(0, v.dots) * Math.min(1, cell / 40);
-      for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
-        if ((i % 4 === 0 && j % 4 === 0) !== bold) continue;
-        const [x, y] = put(i * cell, j * cell);
+      const r = (bold ? 2.9 : 1.7) * Math.max(0, v.dots) * Math.min(1, cell / 40), m = 2 * n, gap = cell / 2;
+      for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) {
+        if ((i % 8 === 0 && j % 8 === 0) !== bold) continue;
+        const [x, y] = put(i * gap, j * gap);
         if (x < -8 || y < -8 || x > W + 8 || y > H + 8) continue;
         ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7);
       }

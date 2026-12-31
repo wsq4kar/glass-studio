@@ -12,17 +12,17 @@ const SHEET = ['refraction', 'edge', 'dispersion', 'milk', 'frost', 'highlight',
 
 export const CATALOG = {
   slider: {
-    title: 'Slider', icon: 'sliders-horizontal', tag: 'glass-slider', caption: 'Cell size', params: use(LENS), press: true, tint: '#0088ff',
+    title: 'Slider', icon: 'sliders-horizontal', tag: 'glass-slider', caption: 'Spacing', params: use(LENS), press: true, tint: '#0088ff',
     options: [
       { name: 'ticks', label: 'Marks', choices: [['', 'None'], ['3', '3'], ['5', '5'], ['9', '9']] },
       { name: 'neutral', label: 'Fill from the middle', on: '50' }, { name: 'thumbless', label: 'No thumb', on: '' },
     ],
-    attrs: { min: '0', max: '100', value: '50', label: 'Cell size' }, event: 'input', read: 'el.value',
-    act: (el, s) => s.set({ cell: 16 + el.value * 0.64 }), readout: (el) => Math.round(el.value),
+    attrs: { min: '0', max: '100', value: '50', label: 'Spacing' }, event: 'input', read: 'el.value',
+    act: (el, s) => s.set({ cell: 24 + el.value * 0.48 }), readout: (el) => Math.round(el.value),
   },
   switch: {
-    title: 'Switch', icon: 'toggle-right', tag: 'glass-switch', caption: 'Dots', params: use(LENS, { edge: 0.17, dispersion: 0.04, lift: 1.5 }), press: true, tint: '#34c759', scale: 1.5, options: [],
-    attrs: { label: 'Dots' }, event: 'change', read: 'el.checked', act: (el, s) => s.set({ dots: el.checked ? 1 : 0 }),
+    title: 'Switch', icon: 'toggle-right', tag: 'glass-switch', caption: 'Grid lines', params: use(LENS, { edge: 0.17, dispersion: 0.04, lift: 1.5 }), press: true, tint: '#34c759', scale: 1.5, options: [],
+    attrs: { label: 'Grid lines' }, event: 'change', read: 'el.checked', act: (el, s, setView) => setView(el.checked ? 'grid' : 'dots'),
   },
   segments: {
     title: 'Segments', icon: 'columns-3', tag: 'glass-segmented', caption: 'Angle', params: use(LENS.filter((n) => n !== 'glow'), { edge: 0.13, magnify: 1.08, lift: 1.32 }), press: true, options: [],
@@ -47,8 +47,8 @@ export const CATALOG = {
     attrs: {}, event: null,
     contents: {
       search: `\n  <label class="search">${icon('search')}<input type="search" placeholder="Wave, bulge, pinch, twist" aria-label="Search shapes"></label>\n`,
-      toolbar: `\n  <div class="tools">\n    <button aria-label="Larger cells">${icon('plus')}</button>\n    <button aria-label="Smaller cells">${icon('minus')}</button>\n    <button aria-label="Start size">${icon('maximize')}</button>\n  </div>\n`,
-      card: '\n  <div class="card">\n    <strong>Refraction</strong>\n    <p>Straight lines bend where the glass curves, and stay straight where it is flat.</p>\n  </div>\n',
+      toolbar: `\n  <div class="tools">\n    <button aria-label="Wider">${icon('plus')}</button>\n    <button aria-label="Tighter">${icon('minus')}</button>\n    <button aria-label="Start spacing">${icon('maximize')}</button>\n  </div>\n`,
+      card: '\n  <div class="card">\n    <strong>Refraction</strong>\n    <p>The pattern bends where the glass curves, and stays even where it is flat.</p>\n  </div>\n',
     },
     css: {
       search: `.search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 18px; }\n.search svg { width: 20px; height: 20px; }\n.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }`,

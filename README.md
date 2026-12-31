@@ -4,7 +4,7 @@ Liquid Glass controls for the web. Touch them, tune the glass, copy the code int
 
 **[Open the studio](https://wsq4kar.github.io/glass-studio/)**
 
-![The glass slider being dragged over a grid that bends inside the lens](assets/demo.webp)
+![The glass slider being dragged over dots that bend inside the lens](assets/demo.webp)
 
 ## Use it
 

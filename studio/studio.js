@@ -6,6 +6,7 @@ import { SHAPES, Scene } from './scene.js';
 import { html, paint, react, single } from './snippet.js';
 
 const $ = (s, el = document) => el.querySelector(s), root = document.documentElement, calm = () => reduceMotion.matches;
+const sheet = () => view === 'dots' || view === 'grid';
 const small = matchMedia('(max-width: 860px)');
 
 // ---- motion --------------------------------------------------------------------------------------------
@@ -27,12 +28,12 @@ scene.origin = () => { const r = $('.mount').getBoundingClientRect(), s = $('.st
 const keys = Object.keys(CATALOG);
 const fresh = (k) => ({ vals: {}, opts: k === 'panel' ? { content: 'search' } : {}, tint: '' });
 const state = Object.fromEntries(keys.map((k) => [k, fresh(k)]));
-let current = 'slider', view = 'grid', hold = false, format = 'html', el = null, touched = false, lastAttrs = '', engine = '';
+let current = 'slider', view = 'dots', hold = false, format = 'html', el = null, touched = false, lastAttrs = '', engine = '';
 
 (function readHash() {
   const q = new URLSearchParams(location.hash.slice(1)), k = q.get('c');
   if (k in CATALOG) current = k;
-  if (['grid', 'plain', 'type'].includes(q.get('view'))) view = q.get('view');
+  if (['dots', 'grid', 'plain', 'type'].includes(q.get('view'))) view = q.get('view');
   if (['light', 'dark'].includes(q.get('theme'))) root.dataset.theme = q.get('theme');
   for (const p of CATALOG[current].params) if (q.has(p.name)) { const v = parseFloat(q.get(p.name)); if (Number.isFinite(v)) state[current].vals[p.name] = Math.min(p.max, Math.max(p.min, v)); }
   for (const o of CATALOG[current].options) if (q.has(o.name)) { const v = q.get(o.name); if (o.choices ? o.choices.some(([c]) => c === v) : v === o.on) state[current].opts[o.name] = v; }
@@ -40,7 +41,7 @@ let current = 'slider', view = 'grid', hold = false, format = 'html', el = null,
 })();
 function writeHash() {
   const q = new URLSearchParams({ c: current }), s = state[current];
-  if (view !== 'grid') q.set('view', view);
+  if (view !== 'dots') q.set('view', view);
   for (const [k, v] of Object.entries(s.vals)) q.set(k, v);
   for (const [k, v] of Object.entries(s.opts)) if (v != null) q.set(k, v);
   if (s.tint) q.set('tint', s.tint);
@@ -70,10 +71,10 @@ function build(k) {
   if (k === 'panel') { e.classList.toggle('fit', state.panel.opts.content === 'toolbar'); wirePanel(e); }
   if (k === 'tabs') e.setAttribute('value', scene.shape);
   if (k === 'segments') e.setAttribute('value', scene.to.angle);
-  if (k === 'switch') e.checked = scene.to.dots > 0.5;
-  if (k === 'slider') e.setAttribute('value', Math.round((scene.to.cell - 16) / 0.64));
+  if (k === 'switch') e.checked = view === 'grid';
+  if (k === 'slider') e.setAttribute('value', Math.round((scene.to.cell - 24) / 0.48));
   if (view !== 'type') e.setAttribute('backdrop', '#scene');
-  if (item.event) e.addEventListener(item.event, () => { item.act(e, scene); now(e); });
+  if (item.event) e.addEventListener(item.event, () => { item.act(e, scene, setView); now(e); });
   e.addEventListener('pointerdown', () => { touched = true; }, { once: true });
   now(e);
   return box;
@@ -83,7 +84,7 @@ function wirePanel(e) {
   e.querySelector('input')?.addEventListener('input', (ev) => { const t = ev.target.value.trim().toLowerCase(), f = SHAPES.find((p) => t && p.startsWith(t)); if (f || !t) scene.form(f || 'flat'); });
   const [a, b, c] = e.querySelectorAll('.tools button');
   a?.addEventListener('click', () => scene.set({ cell: Math.min(110, scene.to.cell * 1.3) }));
-  b?.addEventListener('click', () => scene.set({ cell: Math.max(16, scene.to.cell / 1.3) }));
+  b?.addEventListener('click', () => scene.set({ cell: Math.max(24, scene.to.cell / 1.3) }));
   c?.addEventListener('click', () => scene.set({ cell: 48 }));
 }
 let swapping = 0;
@@ -109,14 +110,16 @@ function row(label, control, cls = '') { const r = document.createElement('div')
 
 function viewRows() {
   const box = $('#view');
-  const a = row('Behind it', seg('Behind it', [['grid', 'Grid'], ['plain', 'Plain'], ['type', 'Text']], view), 'wide'), b = row('Appearance', seg('Appearance', [['light', 'Light'], ['dark', 'Dark']], root.dataset.theme)), c = row('Keep it pressed', '<glass-switch label="Keep it pressed"></glass-switch>');
-  a.lastElementChild.addEventListener('change', (e) => { view = e.target.value; applyView(); code(); });
+  const a = row('Behind it', seg('Behind it', [['dots', 'Dots'], ['grid', 'Grid'], ['plain', 'Plain'], ['type', 'Text']], view), 'wide'), b = row('Appearance', seg('Appearance', [['light', 'Light'], ['dark', 'Dark']], root.dataset.theme)), c = row('Keep it pressed', '<glass-switch label="Keep it pressed"></glass-switch>');
+  a.id = 'behind';
+  a.lastElementChild.addEventListener('change', (e) => { setView(e.target.value); if (current === 'switch') el.checked = view === 'grid'; });
   b.lastElementChild.addEventListener('change', (e) => { root.dataset.theme = e.target.value; scene.wake(); });
   c.lastElementChild.addEventListener('change', (e) => { hold = e.target.checked; el.toggleAttribute('pressed', hold); });
   c.id = 'hold'; box.append(a, b, c);
 }
+function setView(v) { view = v; const s = $('#behind glass-segmented'); if (s.value !== v) s.value = v; applyView(); code(); }
 function applyView() {
-  $('.stage').dataset.view = scene.kind = view;
+  $('.stage').dataset.view = view; scene.show(view);
   // the text view shows what the glass does over a page it cannot read; there is no picture to point at
   if (view === 'type') el?.removeAttribute('backdrop'); else el?.setAttribute('backdrop', '#scene');
   scene.wake(); writeHash();
@@ -212,10 +215,10 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.co
 $('#format').addEventListener('change', (e) => { format = e.target.value; code(); play($('code'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: firm.duration, easing: firm.easing }); });
 $('#copy').addEventListener('click', copy);
 // the view drifts a little with the pointer, so the bend at the edge of the glass is visible without touching it
-if (matchMedia('(pointer: fine)').matches) $('.stage').addEventListener('pointermove', (e) => { if (!e.buttons && !calm() && view === 'grid') scene.set({ px: 0.5 - e.clientX / innerWidth, py: 0.5 - e.clientY / innerHeight }); });
+if (matchMedia('(pointer: fine)').matches) $('.stage').addEventListener('pointermove', (e) => { if (!e.buttons && !calm() && sheet()) scene.set({ px: 0.5 - e.clientX / innerWidth, py: 0.5 - e.clientY / innerHeight }); });
 
 // touching the glass or the sheet sends a ring through it
-$('.stage').addEventListener('pointerdown', (e) => { if (view === 'grid' && !e.target.closest('.dock, a')) { const r = $('.stage').getBoundingClientRect(); scene.ripple(e.clientX - r.left, e.clientY - r.top, e.target.closest('.demo') ? 7 : 16); } });
+$('.stage').addEventListener('pointerdown', (e) => { if (sheet() && !e.target.closest('.dock, a')) { const r = $('.stage').getBoundingClientRect(); scene.ripple(e.clientX - r.left, e.clientY - r.top, e.target.closest('.demo') ? 7 : 16); } });
 
 label('copy', 'Copy'); viewRows(); show(current); applyView();
 
@@ -223,7 +226,7 @@ label('copy', 'Copy'); viewRows(); show(current); applyView();
 (async () => {
   if (calm()) return;
   const late = (sel, frames, delay) => { const e = $(sel); e?.animate(frames, { duration: soft.duration * 1.15, easing: soft.easing, delay, fill: 'backwards' }); };
-  scene.at.cell.x = 15; scene.wake();
+  scene.at.cell.x = 24; scene.wake();
   setTimeout(() => { const [x, y] = scene.origin(); scene.ripple(x, y, 22); }, 420);
   late('.spot', [{ opacity: 0, transform: 'translateY(26px) scale(.9)' }, { opacity: 1, transform: 'none' }], 120);
   late('.dock > *', [{ transform: 'translateY(140px)' }, { transform: 'none' }], 260);

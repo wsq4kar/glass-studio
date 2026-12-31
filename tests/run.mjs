@@ -119,6 +119,10 @@ Object.assign(tests, {
     await p.click('#copy'); await until(p, async () => (await navigator.clipboard.readText()).length > 40000, 'one file with the engine copied');
     await p.click('#reset'); await until(p, () => !document.querySelector('pre').textContent.includes('refraction'), 'reset');
     for (const k of Object.keys(CATALOG)) { await p.evaluate((v) => { const t = document.querySelector('.dock glass-tabbar'); t.value = v; t.emit('change'); }, k); await until(p, (t) => document.querySelector('h2').textContent === t, k, CATALOG[k].title); }
+    const behind = () => p.evaluate(() => [document.querySelector('#behind glass-segmented').value, document.querySelector('.stage').dataset.view].join());
+    ok(await behind() === 'dots,dots', `starts with ${await behind()}`);
+    await p.evaluate(() => { const t = document.querySelector('.dock glass-tabbar'); t.value = 'switch'; t.emit('change'); }); await until(p, () => document.querySelector('.demo:last-child glass-switch'), 'switch on stage');
+    await p.evaluate(() => document.querySelector('.demo:last-child glass-switch')._toggle(true)); ok(await behind() === 'grid,grid', `switch gives ${await behind()}`);
     ok(!errors.length, errors[0]); await c.close();
   },
 });
