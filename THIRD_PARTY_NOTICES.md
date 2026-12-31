@@ -3,7 +3,7 @@
 | What | Where | Licence |
 |---|---|---|
 | Optics model and shader from [apple-design-skill](https://github.com/wsq4kar/apple-design-skill) | `src/engine/glass.frag.glsl`, `src/engine/renderer.js` (reworked) | MIT |
-| Continuous-corner distance function by [Glass HQ](https://github.com/Glass-HQ/liquid-glass), ported in apple-design-skill | `src/engine/glass.frag.glsl` (`transition`, `shapeDistance`) | MIT, (c) 2026 Glass HQ |
+| Continuous-corner distance function and the face tone formula with its light values by [Glass HQ](https://github.com/Glass-HQ/liquid-glass), ported in apple-design-skill | `src/engine/glass.frag.glsl` (`transition`, `shapeDistance`, `face`) | MIT, (c) 2026 Glass HQ |
 | [Lucide](https://lucide.dev) icons | `studio/icons.js` | ISC, see `assets/lucide-LICENSE` |
 | [Phosphor Icons](https://phosphoricons.com), fill weight | `studio/icons.js` | MIT, (c) 2023 Phosphor Icons, see `assets/phosphor-LICENSE` |
 | [Roboto](https://github.com/googlefonts/roboto-classic) (studio page only) | `assets/roboto/` | SIL OFL 1.1, see `assets/roboto/OFL.txt` |

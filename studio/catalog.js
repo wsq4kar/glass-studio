@@ -51,7 +51,7 @@ export const CATALOG = {
       card: '\n  <div class="card">\n    <strong>Refraction</strong>\n    <p>The pattern bends where the glass curves, and stays even where it is flat.</p>\n  </div>\n',
     },
     css: {
-      search: `.search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 18px; }\n.search svg { width: 20px; height: 20px; }\n.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }`,
+      search: `.search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 18px; }\n.search svg { width: 20px; height: 20px; }\n.search input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }`,
       toolbar: `.tools { display: flex; padding: 4px; }\n.tools button { display: grid; place-items: center; width: 52px; height: 48px; border: 0; background: none; color: inherit; }\n.tools svg { width: 22px; height: 22px; }`,
       card: `.card { padding: 20px 24px; }\n.card p { margin: 4px 0 0; line-height: 1.4; }`,
     },

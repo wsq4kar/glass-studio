@@ -24,7 +24,7 @@ h1 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .spot { width: 360px; scale: var(--scale, 1.4); pointer-events: auto; will-change: transform; }
 .caption { display: flex; justify-content: space-between; margin: 0 2px 6px; font-weight: 600; font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .caption.mid { justify-content: center; margin-bottom: 14px; }
-.demo { display: grid; justify-items: center; }
+.demo { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
 .demo > glass-panel { font-size: 17px; }
 .demo > glass-panel:not(.fit) { width: 100%; }
 .dock { position: absolute; left: calc((100% - var(--side) - var(--gap)) / 2); bottom: 26px; width: min(560px, calc(100% - var(--side) - 4 * var(--gap))); translate: -50% 0; transition: transform .6s var(--spring, ease); }

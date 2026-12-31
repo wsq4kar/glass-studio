@@ -19,7 +19,8 @@
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs --check",
     "serve": "python3 -m http.server 4173",
-    "test": "node tests/run.mjs"
+    "test": "node tests/run.mjs",
+    "test:firefox": "node tests/firefox.mjs"
   },
   "devDependencies": {
     "@phosphor-icons/core": "^2.1.1",

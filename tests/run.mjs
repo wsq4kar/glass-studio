@@ -24,7 +24,7 @@ const box = (p, sel) => p.locator(sel).boundingBox();
 const painted = (p, sel) => p.evaluate((s) => { const c = [...document.querySelector(s).shadowRoot.querySelectorAll('canvas')].at(-1); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; return n; }, sel);
 // Wait for a state, never for a guessed time: software rendering on a CI machine is many times slower than a GPU.
 const until = async (p, f, what, arg) => { try { await p.waitForFunction(f, arg, { timeout: 20000, polling: 40 }); } catch { throw new Error(`never happened: ${what}`); } };
-const settle = (p) => until(p, () => { const l = [...document.querySelectorAll('glass-slider,glass-switch,glass-segmented,glass-tabbar,glass-button,glass-panel')]; return l.length && l.every((e) => e.canvas && e.canvas.style.width && !e._raf); }, 'controls drawn and at rest');
+const settle = (p) => until(p, () => { const l = [...document.querySelectorAll('glass-slider,glass-switch,glass-segmented,glass-tabbar,glass-button,glass-panel')]; return l.length && l.every((e) => e.canvas && (!e.offsetWidth || e.canvas.style.width) && !e._raf); }, 'controls drawn and at rest');
 const inner = (k, c) => (k === 'panel' ? CATALOG.panel.contents[c] : CATALOG[k].inner || ''), css = (k, c) => (k === 'panel' ? CATALOG.panel.css[c] : '');
 const cases = [...Object.keys(CATALOG).filter((k) => k !== 'panel').map((k) => [k]), ['panel', 'search'], ['panel', 'toolbar'], ['panel', 'card']];
 
@@ -148,6 +148,21 @@ Object.assign(tests, {
     await p.evaluate(() => { const t = document.querySelector('.dock glass-tabbar'); t.value = 'switch'; t.emit('change'); }); await until(p, () => document.querySelector('.demo:last-child glass-switch'), 'switch on stage');
     await p.evaluate(() => document.querySelector('.demo:last-child glass-switch')._toggle(true)); ok(await behind() === 'grid,grid', `switch gives ${await behind()}`);
     ok(!errors.length, errors[0]); await c.close();
+  },
+});
+
+Object.assign(tests, {
+  async 'studio: every control sits exactly on the centre line of the bar, on wide, normal and phone screens'() {
+    await Promise.all([[3404, 1300], [1280, 800], [390, 844]].map(async ([width, height]) => {
+      const c = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' }), p = await c.newPage(); await p.goto(`${site.url}/`); await settle(p);
+      for (const [k, content] of cases) {
+        await p.evaluate(([k, content]) => { const t = document.querySelector('.dock glass-tabbar'); t.value = k; t.emit('change'); if (content) { const s = document.querySelector('#options glass-segmented'); s.value = content; s.emit('change'); } }, [k, content]);
+        await until(p, () => document.querySelectorAll('.demo').length === 1, 'one control on stage'); await settle(p);
+        const o = await p.evaluate(() => { const m = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }, e = document.querySelector('.demo').lastElementChild; return [m(e) - m(document.querySelector('.dock glass-tabbar')), e.getBoundingClientRect().width - document.querySelector('.spot').getBoundingClientRect().width]; });
+        ok(Math.abs(o[0]) <= 1 && o[1] <= 1, `${width}px ${k} ${content || ''}: off by ${o[0]}, wider by ${o[1]}`);
+      }
+      await c.close();
+    }));
   },
 });
 

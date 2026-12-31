@@ -1,7 +1,7 @@
 #version 300 es
 // Glass Studio optics. Derived from the Liquid Glass shader (optics v3) of apple-design-skill:
 // github.com/wsq4kar/apple-design-skill, nexus-design/shaders/liquid-glass.frag.glsl (MIT).
-// Continuous corners: ported there from Glass HQ, github.com/Glass-HQ/liquid-glass (MIT, (c) 2026 Glass HQ).
+// Continuous corners and the face tone (`face`, light values): ported there from Glass HQ, github.com/Glass-HQ/liquid-glass (MIT, (c) 2026 Glass HQ).
 //
 // What differs from upstream:
 //   * one shape per draw; the runtime renders each control into its own 2D canvas
