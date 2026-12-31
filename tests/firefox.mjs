@@ -14,7 +14,9 @@ const look = (name) => { const e = document.querySelector('.demo:last-child').la
 for (const b of dock.querySelectorAll('button')) { dock.value = b.value; dock.emit('change'); await wait(900);
   if (b.value !== 'panel') { look(b.value); continue; }
   for (const c of ['search', 'toolbar', 'card']) { const s = document.querySelector('#options glass-segmented'); s.value = c; s.emit('change'); await wait(900); look('panel/' + c); } }
-await fetch('/report', { method: 'POST', body: JSON.stringify({ size: innerWidth + 'x' + innerHeight, out, errors, agent: navigator.userAgent.split(' ').pop() }) });
+const theme = [], paper = () => document.querySelector('#scene').getContext('2d').getImageData(3, 3, 1, 1).data[0], root = document.documentElement;
+for (let i = 0; i < 2; i++) { const was = root.dataset.theme; document.querySelector('#theme').click(); await wait(1300); theme.push({ was, now: root.dataset.theme, paper: paper(), circle: !!document.startViewTransition }); }
+await fetch('/report', { method: 'POST', body: JSON.stringify({ theme, size: innerWidth + 'x' + innerHeight, out, errors, agent: navigator.userAgent.split(' ').pop() }) });
 </script>`;
 async function run(size) {
   const profile = await mkdtemp(join(tmpdir(), 'glass-ff-'));
@@ -37,6 +39,7 @@ for (const r of await Promise.all(['1280,900', '3404,1300', '390,844'].map(run))
   if (!r) { console.log('FAIL  no answer from Firefox'); bad++; continue; }
   console.log(`${r.agent} ${r.size}`);
   for (const o of r.out) { const ok = Math.abs(o.off) <= 1 && Math.abs(o.dock) <= 1 && o.wide <= 1; if (!ok) bad++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${o.name.padEnd(14)} off centre ${o.off}, bar ${o.dock}, wider than its place ${o.wide}`); }
+  for (const t of r.theme) { const ok = t.was !== t.now && (t.now === 'dark' ? t.paper < 60 : t.paper > 200); if (!ok) bad++; console.log(`  ${ok ? 'ok  ' : 'FAIL'} theme ${t.was} -> ${t.now}, sheet ${t.paper}, circular reveal ${t.circle ? 'yes' : 'no'}`); }
   if (r.errors.length) { bad++; console.log('  FAIL', r.errors[0]); }
 }
 process.exit(bad ? 1 : 0);

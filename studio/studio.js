@@ -110,12 +110,11 @@ function row(label, control, cls = '') { const r = document.createElement('div')
 
 function viewRows() {
   const box = $('#view');
-  const a = row('Behind it', seg('Behind it', [['dots', 'Dots'], ['grid', 'Grid'], ['plain', 'Plain'], ['type', 'Text']], view), 'wide'), b = row('Appearance', seg('Appearance', [['light', 'Light'], ['dark', 'Dark']], root.dataset.theme)), c = row('Keep it pressed', '<glass-switch label="Keep it pressed"></glass-switch>');
+  const a = row('Behind it', seg('Behind it', [['dots', 'Dots'], ['grid', 'Grid'], ['plain', 'Plain'], ['type', 'Text']], view), 'wide'), c = row('Keep it pressed', '<glass-switch label="Keep it pressed"></glass-switch>');
   a.id = 'behind';
   a.lastElementChild.addEventListener('change', (e) => { setView(e.target.value); if (current === 'switch') el.checked = view === 'grid'; });
-  b.lastElementChild.addEventListener('change', (e) => { root.dataset.theme = e.target.value; scene.wake(); });
   c.lastElementChild.addEventListener('change', (e) => { hold = e.target.checked; el.toggleAttribute('pressed', hold); });
-  c.id = 'hold'; box.append(a, b, c);
+  c.id = 'hold'; box.append(a, c);
 }
 function setView(v) { view = v; const s = $('#behind glass-segmented'); if (s.value !== v) s.value = v; applyView(); code(); }
 function applyView() {
@@ -204,6 +203,29 @@ function drawer(open) {
   scene.follow(1000);
 }
 
+// ---- theme --------------------------------------------------------------------------------------------
+const PAPER = { light: '#f4faff', dark: '#0c1826' }, themeButton = $('#theme');
+/** Everything on canvas in one go, without waiting for the next frame: the transition needs a finished picture. */
+function paintNow() { const t = performance.now(); scene.draw(); for (const e of document.querySelectorAll('glass-slider,glass-switch,glass-segmented,glass-tabbar,glass-button,glass-panel')) if (e.offsetWidth) { e.dirty = true; e._tick(t); } }
+function themeLook() {
+  const dark = root.dataset.theme === 'dark';
+  $('meta[name="theme-color"]').content = PAPER[root.dataset.theme];
+  themeButton.setAttribute('label', dark ? 'Switch to the light theme' : 'Switch to the dark theme'); themeButton.innerHTML = icon(dark ? 'sun' : 'moon');
+}
+function setTheme(next, remember = true) {
+  if (next === root.dataset.theme) return;
+  if (remember) try { localStorage.setItem('glass-theme', next); } catch { /* private mode: the choice lasts until the page is closed */ }
+  const apply = () => { root.dataset.theme = next; themeLook(); paintNow(); };
+  if (calm() || !document.startViewTransition || document.hidden) { apply(); return; }
+  const r = themeButton.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(apply).ready.then(() => {
+    root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] }, { duration: 650, easing: 'cubic-bezier(.32,0,.15,1)', pseudoElement: '::view-transition-new(root)' });
+  }).catch(() => {});
+  if (sheet()) scene.ripple(x, y, 20);
+}
+themeButton.addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { let own = null; try { own = localStorage.getItem('glass-theme'); } catch { /* same */ } if (!own) setTheme(e.matches ? 'dark' : 'light', false); });
+
 // ---- start --------------------------------------------------------------------------------------------
 $('.dock').innerHTML = `<glass-tabbar label="Control" value="${current}" backdrop="#scene">${keys.map((k) => `<button value="${k}">${solid(CATALOG[k].icon)}${CATALOG[k].title}</button>`).join('')}</glass-tabbar>`;
 $('.dock glass-tabbar').addEventListener('change', (e) => { const a = keys.indexOf(current), b = keys.indexOf(e.target.value); show(e.target.value, Math.sign(b - a)); });
@@ -218,9 +240,9 @@ $('#copy').addEventListener('click', copy);
 if (matchMedia('(pointer: fine)').matches) $('.stage').addEventListener('pointermove', (e) => { if (!e.buttons && !calm() && sheet()) scene.set({ px: 0.5 - e.clientX / innerWidth, py: 0.5 - e.clientY / innerHeight }); });
 
 // touching the glass or the sheet sends a ring through it
-$('.stage').addEventListener('pointerdown', (e) => { if (sheet() && !e.target.closest('.dock, a')) { const r = $('.stage').getBoundingClientRect(); scene.ripple(e.clientX - r.left, e.clientY - r.top, e.target.closest('.demo') ? 7 : 16); } });
+$('.stage').addEventListener('pointerdown', (e) => { if (sheet() && !e.target.closest('.dock, a, #theme')) { const r = $('.stage').getBoundingClientRect(); scene.ripple(e.clientX - r.left, e.clientY - r.top, e.target.closest('.demo') ? 7 : 16); } });
 
-label('copy', 'Copy'); viewRows(); show(current); applyView();
+label('copy', 'Copy'); themeLook(); viewRows(); show(current); applyView();
 
 // First seconds: the sheet unfolds, the panels arrive, and the slider shows what it does until somebody touches it.
 (async () => {

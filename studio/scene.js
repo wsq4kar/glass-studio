@@ -5,7 +5,7 @@ import { Spring } from '../src/engine/motion.js';
 export const SHAPES = ['flat', 'wave', 'bulge', 'pinch', 'twist'];
 const COLOURS = {
   light: { paper: '#f4faff', thin: '#cfe5f9', bold: '#9ccaf2', ink: '#0b2a4a' },
-  dark: { paper: '#0c1826', thin: '#1b3450', bold: '#2d5b8b', ink: '#e8f3ff' },
+  dark: { paper: '#0c1826', thin: '#1b3450', bold: '#35689c', ink: '#e8f3ff' },
 };
 
 export class Scene {

@@ -1,6 +1,6 @@
 // Collects the icons the studio uses into studio/icons.js: Lucide outlines for actions, Phosphor fills for tab bars
 import { readFile, writeFile } from 'node:fs/promises';
-const names = 'copy check rotate-ccw x search plus minus maximize'.split(' ');
+const names = 'sun moon copy check rotate-ccw x search plus minus maximize'.split(' ');
 const out = {};
 for (const n of names) out[n] = (await readFile(`node_modules/lucide-static/icons/${n}.svg`, 'utf8')).replace(/<!--.*?-->/s, '').replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, '').replace(/\s*\n\s*/g, '').trim();
 const solid = { slider: 'sliders-horizontal', switch: 'toggle-right', segments: 'columns', tabs: 'square-half-bottom', button: 'hand-tap', panel: 'cards', flat: 'grid-four', wave: 'wave-sine', bulge: 'sphere', pinch: 'arrows-in', twist: 'spiral' }, fills = {};

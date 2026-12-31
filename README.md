@@ -55,7 +55,7 @@ Every picture here is rendered by the engine itself.
 Two lines are enough:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.2.0/dist/glass-studio.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.2.1/dist/glass-studio.js"></script>
 
 <glass-slider min="0" max="100" value="50" label="Volume"></glass-slider>
 ```

@@ -8,13 +8,17 @@
 <meta property="og:title" content="Glass Studio"><meta property="og:description" content="Touch the glass, tune it, copy the code."><meta property="og:image" content="https://wsq4kar.github.io/glass-studio/assets/cover.png">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="studio/studio.css">
-<script>document.documentElement.dataset.theme = 'light'</script>
+<meta name="theme-color" content="#f4faff">
+<script>
+// before the first paint: the visitor's own choice, else the system's
+{ let t = null; try { t = localStorage.getItem('glass-theme'); } catch {} document.documentElement.dataset.theme = t === 'dark' || t === 'light' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
+</script>
 <script type="module" src="studio/studio.js"></script>
 </head>
 <body>
 <main class="stage" aria-label="Stage">
   <canvas id="scene" aria-hidden="true"></canvas>
-  <header class="top"><h1>Glass Studio</h1><a href="https://github.com/wsq4kar/glass-studio">GitHub</a></header>
+  <header class="top"><h1>Glass Studio</h1><span class="grow"></span><a href="https://github.com/wsq4kar/glass-studio">GitHub</a><glass-button id="theme" backdrop="#scene"></glass-button></header>
   <div class="mount"><div class="spot"></div></div>
   <nav class="dock" aria-label="Controls"></nav>
 </main>

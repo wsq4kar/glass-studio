@@ -166,6 +166,19 @@ Object.assign(tests, {
   },
 });
 
+Object.assign(tests, {
+  async 'studio: dark theme follows the system, its button switches it, the choice survives a reload'() {
+    for (const [colorScheme, first, second] of [['dark', 'dark', 'light'], ['light', 'light', 'dark']]) {
+      const c = await browser.newContext({ viewport: { width: 1000, height: 700 }, colorScheme }), p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(String(e)));
+      const theme = () => p.evaluate(() => document.documentElement.dataset.theme), paper = () => p.evaluate(() => { const c = document.querySelector('#scene'), d = c.getContext('2d').getImageData(3, 3, 1, 1).data; return d[0] + d[1] + d[2]; });
+      await p.goto(`${site.url}/`); await until(p, () => document.querySelector('#theme svg'), 'theme button'); ok(await theme() === first, `system ${colorScheme}: ${await theme()}`);
+      await p.click('#theme'); await until(p, (t) => document.documentElement.dataset.theme === t, 'theme switched', second); await settle(p);
+      const sum = await paper(); ok(second === 'dark' ? sum < 200 : sum > 600, `sheet is not ${second}: ${sum}`);
+      await p.reload(); ok(await theme() === second, 'choice forgotten'); ok(!errors.length, errors[0]); await c.close();
+    }
+  },
+});
+
 const only = process.argv[2], list = Object.entries(tests).filter(([n]) => !only || n.includes(only)); let bad = 0;
 const next = async () => { for (let t; (t = list.shift());) { const [n, f] = t, a = Date.now(); try { await f(); console.log(`ok    ${n} (${Date.now() - a} ms)`); } catch (e) { bad++; console.log(`FAIL  ${n}\n      ${e.message.split('\n')[0]}`); } } };
 await Promise.all(Array.from({ length: Math.min(6, Math.max(2, availableParallelism() - 1)) }, next));

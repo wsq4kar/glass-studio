@@ -12,7 +12,7 @@ const FONT = '-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Helvetica N
 export class GlassTabbar extends GlassPicker {
   static observedAttributes = ATTRS;
   static roles = ['tablist', 'tab', 'aria-selected'];
-  static look = { milk: 0.6, frost: 1.5, edge: 0.24, dispersion: 0.02, shade: 0.2 };
+  static look = { milk: 0.6, frost: 1.5, edge: 0.24, dispersion: 0.02, shade: 0.2, rimDark: 1.25 };
   static spec = { bleed: 8, lift: 1.28, inside: 0.87, magnify: 1.04, edge: 0.1, split: 0.1, veil: 0.2, shade: 0.3, light: 'rgba(20,40,70,.075)', dark: 'rgba(255,255,255,.13)', accent: true, heavy: 0 };
   constructor() {
     super(`:host{height:62px;max-width:420px;font:600 10px/12px ${FONT};letter-spacing:.01em}.c{padding:4px 12px}::slotted(button){flex-direction:column;gap:1px}`);
@@ -25,7 +25,7 @@ export class GlassTabbar extends GlassPicker {
 export class GlassSegmented extends GlassPicker {
   static observedAttributes = ATTRS;
   static roles = ['radiogroup', 'radio', 'aria-checked'];
-  static spec = { bleed: 0, lift: 1.36, inside: 0.86, magnify: 1.05, edge: 0.13, split: 0.13, veil: 0.6, shade: 0.7, light: '#fff', dark: 'rgb(108,108,114)', shadow: true, heavy: 600 };
+  static spec = { bleed: 0, lift: 1.36, inside: 0.86, magnify: 1.05, edge: 0.13, split: 0.13, veil: 0.6, shade: 0.7, light: '#fff', dark: 'rgba(255,255,255,.17)', shadow: true, heavy: 600 };
   constructor() { super(`:host{height:36px;font:500 14px/1 ${FONT}}.bd{display:none}.c{padding:2px}`); }
   get chosen() { return this.dark ? '#fff' : '#000'; }
   paintSheet(ctx, g) {
