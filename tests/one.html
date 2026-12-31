@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>One</title><style>body{margin:0;background:#f3f3f7}glass-slider{position:absolute;left:52px;top:23px;width:316px;color:#0070ff}svg{width:28px}</style>
+<script>
+// hand-cranked clock
+let now=0,q=[],id=0; window.requestAnimationFrame=(f)=>{q.push([++id,f]);return id}; window.cancelAnimationFrame=(i)=>{q=q.filter(x=>x[0]!==i)};
+window.advance=(ms)=>{now+=ms;const r=q;q=[];r.forEach(([,f])=>f(now))}; setInterval(()=>{if(!window.manual)advance(16)},16);
+</script>
+<glass-slider label="Speed" value="50" tint="#0070ff"><svg slot="start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/></svg><svg slot="end" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg></glass-slider>
+<script type="module">import '../dist/glass-studio.js'; setTimeout(()=>window.manual=true,300)</script>

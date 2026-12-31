@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Native twin</title>
+<style>body{margin:0;background:#000}.c{position:absolute;left:0;width:361px;height:156px;transform-origin:0 0;transform:scale(4);font:16px -apple-system,"SF Pro Text",Inter,system-ui}
+#a{background:#1c1c1e;top:0}#b{background:#fff;top:624px}.c glass-slider{position:absolute;left:15.5px;width:330.5px}.c glass-switch{position:absolute;left:380px}
+.s{position:absolute;left:1444px;width:560px;height:624px;overflow:hidden}.s>div{transform:scale(4);transform-origin:0 0;width:140px;height:156px;position:relative}.s glass-switch{position:absolute}</style>
+<script>Object.defineProperty(window,'devicePixelRatio',{value:4})</script><body></body>
+<script type="module">
+import '../dist/glass-studio.js';
+document.body.innerHTML=['a','b'].map((id,i)=>`<div class="c" id="${id}" data-theme="${i?'light':'dark'}"><glass-slider glow="0" style="top:22px" pressed value="50"></glass-slider><glass-slider glow="0" style="top:104.5px" pressed value="72.4"></glass-slider></div>
+<div class="s" data-theme="${i?'light':'dark'}" style="top:${i*624}px;background:${i?'#fff':'#1c1c1e'}"><div><glass-switch pressed checked glow="0" style="left:28px;top:30px"></glass-switch><glass-switch pressed style="left:28px;top:104px"></glass-switch></div></div>`).join('');
+</script>

@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Lab</title>
+<style>body{margin:0;font:14px system-ui;background:#f2f2f7}section{padding:22px 40px;width:360px;box-sizing:content-box}
+.dark{background:#1c1c1e;color:#fff}.white{background:#fff}.row{display:grid;grid-template-columns:440px 440px}.g{display:grid;gap:22px}
+
+button svg{width:24px;height:24px}</style>
+<div class="row" id="r"></div>
+<script type="module">
+import '../dist/glass-studio.js';
+const ic='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>';
+const set=(a)=>`<div class="g"><glass-slider ${a} value="50" label="A"></glass-slider><glass-slider ${a} pressed value="50" label="B"></glass-slider><glass-slider ${a} pressed value="75" ticks="5" neutral="25" label="C"></glass-slider>
+<div><glass-switch ${a} checked label="s"></glass-switch> &nbsp; <glass-switch ${a} pressed checked label="s"></glass-switch> &nbsp; <glass-switch ${a} label="s"></glass-switch> &nbsp; <glass-switch ${a} pressed label="s"></glass-switch></div>
+<glass-segmented ${a} value="w"><button value="d">Day</button><button value="w">Week</button><button value="m">Month</button></glass-segmented>
+<glass-segmented ${a} pressed value="w"><button value="d">Day</button><button value="w">Week</button><button value="m">Month</button></glass-segmented>
+<glass-tabbar ${a} value="b"><button value="a">${ic}Home</button><button value="b">${ic}Search</button><button value="c">${ic}Library</button><button value="d">${ic}Settings</button></glass-tabbar>
+<glass-tabbar ${a} pressed value="b"><button value="a">${ic}Home</button><button value="b">${ic}Search</button><button value="c">${ic}Library</button><button value="d">${ic}Settings</button></glass-tabbar>
+<div><glass-button ${a}>Regular</glass-button> &nbsp; <glass-button ${a} tint="#0088ff" style="color:#fff">Prominent</glass-button></div>
+<glass-panel ${a} radius="28"><div style="padding:18px 22px">Panel on glass<br>Second line of text</div></glass-panel></div>`;
+r.innerHTML=`<section class="white" data-theme="light">${set('')}</section><section class="dark" data-theme="dark">${set('')}</section>
+<section data-theme="light">${set("")}</section>`;
+</script>
