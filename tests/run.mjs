@@ -2,6 +2,7 @@
 import { chromium } from 'playwright';
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import { serve } from './serve.mjs';
 import { CATALOG } from '../studio/catalog.js';
 import { CDN, html, react, single } from '../studio/snippet.js';
@@ -21,7 +22,9 @@ async function page(body, { ctx = {}, init, imports = '' } = {}) {
 const lib = `<script type="module" src="${CDN}"></script>`;
 const box = (p, sel) => p.locator(sel).boundingBox();
 const painted = (p, sel) => p.evaluate((s) => { const c = [...document.querySelector(s).shadowRoot.querySelectorAll('canvas')].at(-1); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; return n; }, sel);
-const settle = (p) => p.waitForTimeout(700);
+// Wait for a state, never for a guessed time: software rendering on a CI machine is many times slower than a GPU.
+const until = async (p, f, what, arg) => { try { await p.waitForFunction(f, arg, { timeout: 20000, polling: 40 }); } catch { throw new Error(`never happened: ${what}`); } };
+const settle = (p) => until(p, () => { const l = [...document.querySelectorAll('glass-slider,glass-switch,glass-segmented,glass-tabbar,glass-button,glass-panel')]; return l.length && l.every((e) => e.canvas && e.canvas.style.width && !e._raf); }, 'controls drawn and at rest');
 const inner = (k, c) => (k === 'panel' ? CATALOG.panel.contents[c] : CATALOG[k].inner || ''), css = (k, c) => (k === 'panel' ? CATALOG.panel.css[c] : '');
 const cases = [...Object.keys(CATALOG).filter((k) => k !== 'panel').map((k) => [k]), ['panel', 'search'], ['panel', 'toolbar'], ['panel', 'card']];
 
@@ -30,15 +33,12 @@ const tests = {
     const { p, errors, close } = await page('<glass-slider value="50" label="A"></glass-slider><script>window.log=[];for(const t of ["input","change"])addEventListener(t,e=>log.push(t))</script>', { imports: lib });
     await settle(p); const b = await box(p, 'glass-slider'), y = b.y + b.height / 2;
     await p.mouse.move(b.x + b.width / 2, y); await p.mouse.down(); await p.mouse.move(b.x + b.width * 0.75, y, { steps: 6 });
-    await p.waitForTimeout(300);
-    const mid = await p.evaluate(() => { const e = document.querySelector('glass-slider'); return [e.value, e.thumb.press.x]; });
-    ok(Math.abs(mid[0] - 76.5) < 2.5, `value ${mid[0]}`); ok(mid[1] > 0.9, `not glass while held: ${mid[1]}`);
-    await p.mouse.move(b.x + b.width + 90, y, { steps: 4 }); await p.waitForTimeout(500);
-    const end = await p.evaluate(() => { const e = document.querySelector('glass-slider'); return [e.value, e.pull.x]; });
-    ok(end[0] === 100 && end[1] > 8, `past the end: ${end}`);
-    await p.mouse.up(); await p.waitForTimeout(1400);
-    const s = await p.evaluate(() => { const e = document.querySelector('glass-slider'); return [e.thumb.press.x, e.pull.x, log.filter((t) => t === 'change').length]; });
-    ok(s[0] === 0 && s[1] === 0 && s[2] === 1, `after release: ${s}`); ok(!errors.length, errors[0]); await close();
+    const mid = await p.evaluate(() => document.querySelector('glass-slider').value);
+    ok(Math.abs(mid - 76.5) < 2.5, `value ${mid}`); await until(p, () => document.querySelector('glass-slider').thumb.press.x > 0.9, 'glass while held');
+    await p.mouse.move(b.x + b.width + 90, y, { steps: 4 });
+    await until(p, () => { const e = document.querySelector('glass-slider'); return e.value === 100 && e.pull.x > 8; }, 'track pulled past its end');
+    await p.mouse.up(); await until(p, () => { const e = document.querySelector('glass-slider'); return e.thumb.press.x === 0 && e.pull.x === 0; }, 'lens gone and track back after release');
+    const n = await p.evaluate(() => log.filter((t) => t === 'change').length); ok(n === 1, `${n} change events`); ok(!errors.length, errors[0]); await close();
   },
   async 'slider: keyboard, marks, reverse direction, value set before the script loads'() {
     const { p, close } = await page(`<glass-slider id="a" value="50" ticks="5" label="A"></glass-slider><div dir="rtl"><glass-slider id="b" value="20" label="B"></glass-slider></div><script>a.value=75</script>${lib}`);
@@ -60,22 +60,22 @@ const tests = {
     const { p, close } = await page(CATALOG.tabs.inner ? `<glass-tabbar value="flat" label="T">${CATALOG.tabs.inner}</glass-tabbar>` : '', { imports: lib });
     await settle(p); const b = await box(p, 'glass-tabbar'), at = (i) => b.x + (b.width / 5) * (i + 0.5), y = b.y + b.height / 2, val = () => p.evaluate(() => document.querySelector('glass-tabbar').value);
     await p.mouse.click(at(2), y); ok(await val() === 'bulge', `tap ${await val()}`);
-    await p.waitForTimeout(500); await p.mouse.move(at(2), y); await p.mouse.down(); await p.mouse.move(at(4), y, { steps: 8 }); await p.mouse.up(); ok(await val() === 'twist', `drag ${await val()}`);
+    await until(p, () => document.querySelector('glass-tabbar').thumb.press.x === 0, 'lens gone after a tap'); await p.mouse.move(at(2), y); await p.mouse.down(); await p.mouse.move(at(4), y, { steps: 8 }); await p.mouse.up(); ok(await val() === 'twist', `drag ${await val()}`);
     await p.focus('glass-tabbar button[value=twist]'); await p.keyboard.press('ArrowLeft'); ok(await val() === 'pinch', 'arrow');
     ok(await p.evaluate(() => document.querySelector('button[value=pinch]').getAttribute('aria-selected')) === 'true', 'aria'); await close();
   },
   async 'glass bends the picture behind it'() {
     const bg = `<canvas id="bg" width="560" height="120" style="position:absolute;left:60px;top:60px"></canvas><script>{const g=bg.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,560,120);g.fillStyle='#06c';for(let y=4;y<120;y+=8)g.fillRect(0,y,560,2)}</script>`;
     const { p, errors, close } = await page(`${bg}<glass-slider pressed backdrop="#bg" value="50" label="A" glow="0"></glass-slider>`, { imports: lib });
-    await p.waitForTimeout(1100);
+    await settle(p);
     const read = () => p.evaluate(() => { const c = document.querySelector('glass-slider').canvas; return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data]; });
-    const a = await read(); await p.evaluate(() => document.querySelector('glass-slider').setAttribute('refraction', '0')); await p.waitForTimeout(250); const b = await read();
+    const a = await read(); await p.evaluate(() => document.querySelector('glass-slider').setAttribute('refraction', '0')); await settle(p); const b = await read();
     let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 24) n++;
     ok(n > 600, `only ${n} px changed`); ok(!errors.length, errors[0]); await close();
   },
   async 'rest costs nothing: no frames are drawn while idle'() {
     const { p, close } = await page(cases.map(([k, c]) => `<${CATALOG[k].tag}>${inner(k, c)}</${CATALOG[k].tag}>`).join(''), { imports: lib, init: () => { const r = requestAnimationFrame; window.frames_ = 0; window.requestAnimationFrame = (f) => { window.frames_++; return r(f); }; } });
-    await p.waitForTimeout(1500); const a = await p.evaluate(() => window.frames_); await p.waitForTimeout(700); ok(await p.evaluate(() => window.frames_) === a, 'still drawing at rest'); await close();
+    await settle(p); await p.waitForTimeout(300); await settle(p); const a = await p.evaluate(() => window.frames_); await p.waitForTimeout(700); ok(await p.evaluate(() => window.frames_) === a, 'still drawing at rest'); await close();
   },
   async 'works without WebGL, with Reduce Motion, Reduce Transparency and forced colours'() {
     const body = cases.map(([k, c]) => `<${CATALOG[k].tag}>${inner(k, c)}</${CATALOG[k].tag}>`).join('');
@@ -83,7 +83,7 @@ const tests = {
     await Promise.all(runs.map(async (o, i) => {
       const { p, errors, close } = await page(body, { ...o, imports: lib });
       if (i === 1) { const c = await p.context().newCDPSession(p); await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }, { name: 'prefers-reduced-motion', value: 'reduce' }] }); }
-      await settle(p); const b = await box(p, 'glass-slider'); await p.mouse.click(b.x + b.width * 0.8, b.y + b.height / 2); await p.waitForTimeout(300);
+      await settle(p); const b = await box(p, 'glass-slider'); await p.mouse.click(b.x + b.width * 0.8, b.y + b.height / 2); await settle(p);
       ok(await p.evaluate(() => document.querySelector('glass-slider').value) > 70, `run ${i}: value`); ok(await painted(p, 'glass-slider') > 500, `run ${i}: empty`); ok(!errors.length, `run ${i}: ${errors[0]}`); await close();
     }));
   },
@@ -106,26 +106,24 @@ for (const [k, content] of cases) {
     const out = await build({ stdin: { contents: `${src}\nimport { createRoot } from 'react-dom/client';\nwindow.got = [];\ncreateRoot(document.getElementById('app')).render(<${comp} onChange={(v) => window.got.push(v)} onPress={() => window.got.push('press')} />);`, loader: 'jsx', resolveDir: process.cwd() }, bundle: true, write: false, jsx: 'automatic', format: 'iife', define: { 'process.env.NODE_ENV': '"development"' }, alias: { 'glass-studio': './dist/glass-studio.js' } });
     const { p, errors, close } = await page('<div id="app"></div>'); await p.addScriptTag({ content: out.outputFiles[0].text }); await settle(p);
     ok(await painted(p, item.tag) > 300, 'nothing painted'); ok(!errors.length, errors[0]);
-    if (item.event) { const b = await box(p, item.tag); await p.mouse.click(b.x + b.width * 0.85, b.y + b.height / 2); await p.waitForTimeout(150); ok((await p.evaluate(() => window.got.length)) > 0, 'no event reached React'); }
+    if (item.event) { const b = await box(p, item.tag); await p.mouse.click(b.x + b.width * 0.85, b.y + b.height / 2); await until(p, () => window.got.length > 0, 'event reaches React'); }
     await close();
   };
 }
 Object.assign(tests, {
   async 'studio: every control, settings reach the code, reset, copy, link restores the state'() {
     const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(String(e)));
-    await p.goto(`${site.url}/#c=slider&refraction=1.3`); await p.waitForTimeout(900);
-    ok((await p.textContent('pre')).includes('refraction="1.3"'), 'link state missing');
-    await p.click('#get'); await p.waitForTimeout(800); await p.click('#copy'); await p.waitForTimeout(200);
-    ok((await p.evaluate(() => navigator.clipboard.readText())).includes('<glass-slider'), 'copy');
+    await p.goto(`${site.url}/#c=slider&refraction=1.3`); await until(p, () => document.querySelector('pre').textContent.includes('refraction="1.3"'), 'link state in the code');
+    await p.click('#get'); await p.waitForTimeout(800); await p.click('#copy'); await until(p, async () => (await navigator.clipboard.readText()).includes('<glass-slider'), 'copy');
     await p.click('#format button[value=single]', { force: true }).catch(() => {}); await p.evaluate(() => { const f = document.querySelector('#format'); f.value = 'single'; f.emit('change'); });
-    await p.click('#copy'); await p.waitForTimeout(500); ok((await p.evaluate(() => navigator.clipboard.readText())).length > 40000, 'one file has no engine');
-    await p.click('#reset'); await p.waitForTimeout(900); ok(!(await p.textContent('pre')).includes('refraction'), 'reset');
-    for (const k of Object.keys(CATALOG)) { await p.evaluate((v) => { const t = document.querySelector('.dock glass-tabbar'); t.value = v; t.emit('change'); }, k); await p.waitForTimeout(450); ok(await p.textContent('h2') === CATALOG[k].title, k); }
+    await p.click('#copy'); await until(p, async () => (await navigator.clipboard.readText()).length > 40000, 'one file with the engine copied');
+    await p.click('#reset'); await until(p, () => !document.querySelector('pre').textContent.includes('refraction'), 'reset');
+    for (const k of Object.keys(CATALOG)) { await p.evaluate((v) => { const t = document.querySelector('.dock glass-tabbar'); t.value = v; t.emit('change'); }, k); await until(p, (t) => document.querySelector('h2').textContent === t, k, CATALOG[k].title); }
     ok(!errors.length, errors[0]); await c.close();
   },
 });
 
 const only = process.argv[2], list = Object.entries(tests).filter(([n]) => !only || n.includes(only)); let bad = 0;
 const next = async () => { for (let t; (t = list.shift());) { const [n, f] = t, a = Date.now(); try { await f(); console.log(`ok    ${n} (${Date.now() - a} ms)`); } catch (e) { bad++; console.log(`FAIL  ${n}\n      ${e.message.split('\n')[0]}`); } } };
-await Promise.all([next(), next(), next(), next(), next()]);
+await Promise.all(Array.from({ length: Math.min(6, Math.max(2, availableParallelism() - 1)) }, next));
 await browser.close(); site.close(); console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);
