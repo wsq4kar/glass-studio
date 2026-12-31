@@ -24,8 +24,10 @@ export class GlassPanel extends GlassElement {
   get radius() { return this.num('radius', this.constructor.capsule ? 1e4 : 32); }
   render() {
     const g = this.frame(this.box, PAD, PAD);
-    if (!g) return;
-    const { ctx } = this, S = Math.min(g.w, g.h), r = Math.min(this.radius, S / 2), clear = this.hasAttribute('clear');
+    if (g) this.paintSheet(this.ctx, g);
+  }
+  paintSheet(ctx, g) {
+    const S = Math.min(g.w, g.h), r = Math.min(this.radius, S / 2), clear = this.hasAttribute('clear');
     const look = this.constructor.look, milk = clear ? 0 : Math.min(1, Math.max(0, this.num('milk', look.milk)));
     const edge = this.num('edge', look.edge) * Math.min(S, 110), frost = this.num('frost', clear ? 0 : look.frost), amount = this.num('refraction', 1);
     this.bd.style.borderRadius = `${r}px`;
@@ -44,7 +46,7 @@ export class GlassPanel extends GlassElement {
     const s = this.num('shadow', 1), tp = this.touch;
     if (drawGlass(ctx, g.W, g.H, g.dpr, {
       cx: g.px + g.w / 2, cy: g.py + g.h / 2, w: g.w, h: g.h, radius: r, clear: 1 - milk, dark: this.dark, edge, refraction: amount,
-      frost: known ? frost : 0, dispersion: known ? this.num('dispersion', look.dispersion) : 0, light: this.num('highlight', 1), shade: this.num('shade', 1),
+      frost: known ? frost : 0, dispersion: known ? this.num('dispersion', look.dispersion) : 0, light: this.num('highlight', 1), shade: this.num('shade', 1) * (look.shade ?? 1),
       tint: t ? [t[0], t[1], t[2], t[3] * 0.92] : undefined, backdrop: known ? this.src : null, touch: tp && [tp.x + g.px, tp.y + g.py, this.lightUp?.x ?? 0],
       shadow: { y: 4, blur: 9, alpha: (this.dark ? 0.28 : 0.13) * s, line: this.dark ? 0.32 : 0.14 },
     }) === null) { this._tainted = true; this.invalidate(); }

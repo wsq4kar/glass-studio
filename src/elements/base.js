@@ -58,14 +58,17 @@ export class GlassElement extends HTMLElement {
   get plain() { return lessGlass.matches || forced.matches || !supported(); }
   get solid() { return lessGlass.matches || forced.matches; }
 
-  invalidate() { if (!this._raf && this.isConnected) this._raf = requestAnimationFrame((t) => this._tick(t)); }
+  /** Something outside changed: draw again, cached layers included. */
+  invalidate() { this.dirty = true; this._next(); }
+  _next() { if (!this._raf && this.isConnected) this._raf = requestAnimationFrame((t) => this._tick(t)); }
   _tick(t) {
     this._raf = 0;
     const dt = this._last ? Math.min(0.04, (t - this._last) / 1000) : 1 / 60;
     const moving = this.step ? this.step(dt) : false;
     this._last = moving ? t : 0;
+    this.fresh = this.dirty || this._video; this.dirty = false;                   // fresh: cached layers must be redrawn in this frame
     this.render();
-    if (moving || this._video) this.invalidate();
+    if (moving || this._video) this._next();
   }
 
   /** Size the canvas over `box`, `pad` CSS px larger on every side. Origin of the context = top left of box. */

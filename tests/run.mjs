@@ -64,6 +64,30 @@ const tests = {
     await p.focus('glass-tabbar button[value=twist]'); await p.keyboard.press('ArrowLeft'); ok(await val() === 'pinch', 'arrow');
     ok(await p.evaluate(() => document.querySelector('button[value=pinch]').getAttribute('aria-selected')) === 'true', 'aria'); await close();
   },
+  async 'tabs: labels change colour along the edge of the lens; the bar is dragged along past its end'() {
+    const { p, errors, close } = await page(`<glass-tabbar value="flat" label="T" glow="0">${CATALOG.tabs.inner}</glass-tabbar>`, { imports: lib });
+    await settle(p); const b = await box(p, 'glass-tabbar'), y = b.y + b.height / 2, cell = (b.width - 24) / 5, at = (i) => b.x + 12 + cell * (i + 0.5);
+    await p.mouse.move(at(0), y); await p.mouse.down(); await p.mouse.move(at(1.5), y, { steps: 5 });
+    await until(p, () => { const t = document.querySelector('glass-tabbar').thumb; return t.press.x > 0.995 && Math.abs(t.shape.x) < 0.01; }, 'lens settled between two tabs');
+    const r = await p.evaluate(() => {      // blue pixels must be inside the lens, black ones outside
+      const e = document.querySelector('glass-tabbar'), c = e.canvas, k = c.width / parseFloat(c.style.width), t = e.thumb, m = e._cell(), [w, h] = t.sizeWide(m.w, m.h, 1.28), X = (40 + t.x) * k, Y = (40 + e.box.offsetHeight / 2) * k, L = X - (w / 2) * k, R = X + (w / 2) * k, r = (h / 2) * k, d = c.getContext('2d').getImageData(0, 0, c.width, c.height), out = { blueIn: 0, blueOut: 0, blackIn: 0, blackOut: 0 };
+      for (let i = 0; i < d.data.length; i += 4) { const x = (i / 4) % d.width, y = Math.floor(i / 4 / d.width), [q, g, bl, a] = d.data.subarray(i, i + 4); if (a < 200) continue; const inside = Math.hypot(Math.max(0, Math.abs(x - X) - ((w / 2) * k - r)), y - Y) < r - 3, outside = x < L - 1 || x > R + 1; if (bl > 170 && q < 40) out[inside ? 'blueIn' : 'blueOut'] += inside || outside; if (q + g + bl < 60) out[inside ? 'blackIn' : 'blackOut'] += inside || outside; }
+      return out;
+    });
+    ok(r.blueIn > 300 && r.blackOut > 300 && r.blueOut < 5 && r.blackIn < 5, JSON.stringify(r));
+    await p.mouse.move(b.x + b.width + 80, y, { steps: 4 }); await until(p, () => document.querySelector('glass-tabbar').box.style.transform.includes('translateX(') && document.querySelector('glass-tabbar').pull.x > 8, 'bar pulled');
+    await p.mouse.up(); await until(p, () => document.querySelector('glass-tabbar').box.style.transform === '', 'bar back in place'); ok(!errors.length, errors[0]); await close();
+  },
+  async 'tabs: a moving lens reuses the finished bar; badges are drawn; new labels show up'() {
+    const { p, errors, close } = await page('<glass-tabbar value="a" label="T"><button value="a">One</button><button value="b" data-badge="3">Two</button><button value="c">Three</button></glass-tabbar>', { imports: lib });
+    await settle(p);
+    const red = () => p.evaluate(() => { const c = document.querySelector('glass-tabbar').canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] < 90 && d[i + 2] < 80) n++; return n; });
+    ok(await red() > 100, 'no badge');
+    await p.evaluate(() => { const e = document.querySelector('glass-tabbar'), f = e.paintSheet; window.n = 0; e.paintSheet = function (...a) { window.n++; return f.apply(this, a); }; e.value = 'c'; });
+    await settle(p); ok(await p.evaluate(() => window.n) <= 2, `bar redrawn ${await p.evaluate(() => window.n)} times`);
+    await p.evaluate(() => document.querySelector('button[value=b]').removeAttribute('data-badge')); await until(p, () => !document.querySelector('glass-tabbar')._raf, 'redraw'); await settle(p); ok(await red() < 5, 'badge stays');
+    ok(!errors.length, errors[0]); await close();
+  },
   async 'glass bends the picture behind it'() {
     const bg = `<canvas id="bg" width="560" height="120" style="position:absolute;left:60px;top:60px"></canvas><script>{const g=bg.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,560,120);g.fillStyle='#06c';for(let y=4;y<120;y+=8)g.fillRect(0,y,560,2)}</script>`;
     const { p, errors, close } = await page(`${bg}<glass-slider pressed backdrop="#bg" value="50" label="A" glow="0"></glass-slider>`, { imports: lib });

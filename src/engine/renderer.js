@@ -65,6 +65,9 @@ export function bezelShift(x, ior, tau, gap, pw) {
 }
 export const OPTICS = [1.5, 1.2, 2.5, 4];       // ior, bezel height, air gap, profile power
 
+/** Use the exact silhouette of a shape as a stamp: `op` is any 2D composite mode (cut out, clip to, fill). */
+export function stamp(ctx, W, H, dpr, o, op) { return drawGlass(ctx, W, H, dpr, { ...o, stamp: op }); }
+
 /**
  * Draw one glass shape into `ctx` (2D, device pixels, same size as `backdrop` or w x h).
  * Lengths in `o` are CSS px. `o.punch` first erases what `ctx` already holds under the shape.
@@ -93,6 +96,7 @@ export function drawGlass(ctx, W, H, dpr, o) {
   gl.uniform1f(u.u_magnify, m);
   gl.uniform1f(u.u_frost, o.frost ?? 0);
   gl.uniform1f(u.u_dispersion, o.dispersion ?? 0);
+  gl.uniform1f(u.u_spread, o.spread ? o.spread * dpr : bezel * 1.15);
   gl.uniform1f(u.u_light, o.light ?? 1);
   gl.uniform1f(u.u_shade, o.shade ?? 1);
   const sh = o.shadow ?? { y: 1, blur: 3, alpha: 0.08, line: 0.2 };
@@ -100,6 +104,7 @@ export function drawGlass(ctx, W, H, dpr, o) {
   gl.uniform4f(u.u_tint, ...(o.tint ?? [0, 0, 0, 0]));
   gl.uniform3f(u.u_touch, (o.touch?.[0] ?? 0) * dpr, (o.touch?.[1] ?? 0) * dpr, o.touch?.[2] ?? 0);
   gl.uniform1f(u.u_white, o.white ?? 0);
+  gl.uniform1f(u.u_veil, o.veil ?? 1);
   gl.uniform1f(u.u_alpha, o.opaque ? 0 : 1);
   gl.uniform1f(u.u_solid, o.solid ? 1 : 0);
   // shade only the glass and the reach of its shadow
@@ -115,11 +120,12 @@ export function drawGlass(ctx, W, H, dpr, o) {
     gl.disable(gl.SCISSOR_TEST);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = o.opacity ?? 1;
+    ctx.globalAlpha = mask && o.punch ? 1 : o.opacity ?? 1;
     ctx.globalCompositeOperation = op;
     ctx.drawImage(canvas, 0, canvas.height - H, W, H, 0, 0, W, H);
     ctx.restore();
   };
+  if (o.stamp) { pass(1, o.stamp); return true; }
   if (o.punch) pass(1, 'destination-out');
   pass(0, 'source-over');
   return true;

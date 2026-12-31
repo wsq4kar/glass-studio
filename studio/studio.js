@@ -1,7 +1,7 @@
 import '../dist/glass-studio.js';
 import { Spring, reduceMotion } from '../src/engine/motion.js';
 import { CATALOG } from './catalog.js';
-import { icon } from './icons.js';
+import { icon, solid } from './icons.js';
 import { SHAPES, Scene } from './scene.js';
 import { html, paint, react, single } from './snippet.js';
 
@@ -56,7 +56,7 @@ function attrList(k) {
   return list;
 }
 const inner = (k) => (k === 'panel' ? CATALOG.panel.contents[state.panel.opts.content] : CATALOG[k].inner || '');
-const css = (k) => (k === 'panel' ? CATALOG.panel.css[state.panel.opts.content] : k === 'tabs' ? 'glass-tabbar svg { width: 22px; height: 22px; }' : '');
+const css = (k) => (k === 'panel' ? CATALOG.panel.css[state.panel.opts.content] : '');
 
 // ---- stage ---------------------------------------------------------------------------------------------
 const styleTag = document.head.appendChild(document.createElement('style'));
@@ -174,7 +174,7 @@ function changed(name) { resetState(); code(name); }
 const hint = { picture: 'With a picture, canvas or video behind the control add <code>backdrop="#its-id"</code>: the glass then bends it in every browser.', other: 'Works on any page. Chromium also bends the page behind panels and bars; Safari and Firefox blur it.' };
 function code(name) {
   const item = CATALOG[current], args = [item, attrList(current), inner(current), css(current)];
-  const text = format === 'react' ? react(...args) : format === 'single' ? single(...args, '  /* The whole engine, 44 KB, goes here when you copy. No network needed */\n') : html(...args);
+  const text = format === 'react' ? react(...args) : format === 'single' ? single(...args, '  /* The whole engine, 48 KB, goes here when you copy. No network needed */\n') : html(...args);
   if (text !== lastAttrs) {
     $('code').innerHTML = paint(text); lastAttrs = text;
     if (name) for (const a of document.querySelectorAll(`.a[data-a="${name}"]`)) a.animate([{ backgroundColor: 'color-mix(in srgb, var(--accent) 34%, transparent)' }, { backgroundColor: 'transparent' }], { duration: 900, easing: 'ease-out' });
@@ -205,7 +205,7 @@ function drawer(open) {
 }
 
 // ---- start --------------------------------------------------------------------------------------------
-$('.dock').innerHTML = `<glass-tabbar label="Control" value="${current}" backdrop="#scene">${keys.map((k) => `<button value="${k}">${icon(CATALOG[k].icon)}${CATALOG[k].title}</button>`).join('')}</glass-tabbar>`;
+$('.dock').innerHTML = `<glass-tabbar label="Control" value="${current}" backdrop="#scene">${keys.map((k) => `<button value="${k}">${solid(CATALOG[k].icon)}${CATALOG[k].title}</button>`).join('')}</glass-tabbar>`;
 $('.dock glass-tabbar').addEventListener('change', (e) => { const a = keys.indexOf(current), b = keys.indexOf(e.target.value); show(e.target.value, Math.sign(b - a)); });
 $('#reset').innerHTML = `${icon('rotate-ccw')}Reset`; $('#close').innerHTML = icon('x');
 $('#reset').addEventListener('click', () => { const c = state[current].opts.content; state[current] = fresh(current); if (c) state[current].opts.content = c; show(current); });

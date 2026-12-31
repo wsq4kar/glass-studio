@@ -28,9 +28,7 @@ h1 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .demo > glass-panel { font-size: 17px; }
 .demo > glass-panel:not(.fit) { width: 100%; }
 .dock { position: absolute; left: calc((100% - var(--side) - var(--gap)) / 2); bottom: 26px; width: min(560px, calc(100% - var(--side) - 4 * var(--gap))); translate: -50% 0; transition: transform .6s var(--spring, ease); }
-.dock glass-tabbar { max-width: none; width: 100%; }
-.dock svg { width: 23px; height: 23px; }
-.demo glass-tabbar svg { width: 22px; height: 22px; }
+.dock glass-tabbar { max-width: none; width: 100%; font-size: 11px; }
 
 .inspector { position: fixed; right: var(--gap); top: var(--gap); bottom: var(--gap); width: var(--side); display: flex; flex-direction: column; border-radius: 30px; overflow: clip; background: var(--sheet); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 0 0 1px var(--line), 0 12px 40px rgba(20,70,120,.12); }
 .head { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 14px 14px 6px 22px; }

@@ -1,6 +1,6 @@
 {
   "name": "glass-studio",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Liquid Glass controls for the web: tune them in the studio, copy the code, paste it into your project.",
   "license": "MIT",
   "type": "module",
@@ -22,6 +22,7 @@
     "test": "node tests/run.mjs"
   },
   "devDependencies": {
+    "@phosphor-icons/core": "^2.1.1",
     "esbuild": "^0.25.0",
     "lucide-static": "^1.98.0",
     "playwright": "1.65.2",

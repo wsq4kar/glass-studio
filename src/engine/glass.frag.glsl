@@ -25,12 +25,14 @@ uniform float u_amount;         // refraction strength (fold guard included)
 uniform float u_magnify;
 uniform float u_frost;          // blur sigma, CSS px
 uniform float u_dispersion;     // colour split, share of the bend
+uniform float u_spread;         // how deep from the rim the split reaches, device px
 uniform float u_light;          // rim light and sheen
 uniform float u_shade;          // contour and inner shade
 uniform vec4  u_shadow;         // y offset, sigma (device px), alpha, hairline
 uniform vec4  u_tint;           // straight rgba
 uniform vec3  u_touch;          // xy device px, strength
 uniform float u_white;
+uniform float u_veil;           // how much a clear lens lifts what is inside it
 uniform float u_alpha;          // 1: backdrop may be transparent
 uniform float u_mask;
 uniform float u_solid;          // Reduce Transparency
@@ -120,7 +122,7 @@ vec3 body() {
   float sigma = u_frost * mix(0.3, 1.0, smoothstep(0.1, 0.7, x));
   float lod = sigma <= 0.05 ? 0.0 : max(0.0, log2(sigma * u_dpr / 0.4));
   vec3 seen = frostAt(at, lod);
-  float split = min(u_dispersion * (D + 0.06 * S) * (1.0 - smoothstep(0.0, u_bezel * 1.15, within)), 4.0 * px);
+  float split = min(u_dispersion * (D + 0.06 * S) * (1.0 - smoothstep(u_spread * 0.45, u_spread, within)), 4.0 * px);
   if (split > 0.05 * px) {
     vec2 sp = g_n * split;
     vec3 c0 = frostAt(at - sp, lod), c1 = frostAt(at - 0.5 * sp, lod), c3 = frostAt(at + 0.5 * sp, lod), c4 = frostAt(at + sp, lod);
@@ -128,7 +130,7 @@ vec3 body() {
   }
 
   vec4 F = mix(vec4(0.592, 0.4, 0.0, 0.9), vec4(0.125, 0.97, 0.60, 0.75), u_tone);
-  vec3 clearFace = seen + (1.0 - seen) * (mix(0.06, 0.095, u_tone) * thick);
+  vec3 clearFace = seen + (1.0 - seen) * (u_veil * mix(0.06, 0.095, u_tone) * thick);
   seen = mix(face(seen, F), clearFace, u_clear);
 
   // clear body: a soft shade under the top rim that fades to nothing by the middle (WWDC25 284 and the iOS 27
@@ -140,7 +142,7 @@ vec3 body() {
 
   if (u_tint.a > 0.0) {
     float l = dot(seen, LUMA);
-    seen = mix(seen, clamp(u_tint.rgb * (0.86 + 0.2 * l), 0.0, 1.0), u_tint.a * mix(0.62, 1.0, smoothstep(0.0, 0.32, x)));   // coloured glass is thinner, so paler, at the rim
+    seen = mix(seen, clamp(u_tint.rgb * (0.86 + 0.2 * l), 0.0, 1.0), u_tint.a * mix(0.8, 1.0, smoothstep(0.0, 0.3, x)));   // coloured glass is thinner, so paler, at the rim
   }
 
   float up = -g_n.y;                            // 1 on the top edge, -1 on the bottom edge

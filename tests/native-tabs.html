@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Native tab bar twin</title>
+<style>body{margin:0;background:#000}.c{position:absolute;left:0;width:386px;height:86px;transform-origin:0 0;transform:scale(4.275);overflow:hidden}
+#a{background:#000;top:0}#b{background:#f2f2f7;top:370px}.card{position:absolute;left:14px;right:14px;height:40px;border-radius:0 0 20px 20px;top:-22px}#a .card{background:#1c1c1e}#b .card{background:#fff}.card+.card{top:75px;border-radius:20px}
+.t{position:absolute;left:28px;top:48px;font:600 13px system-ui;opacity:.55}#a .t{color:#aaa}#b .t{color:#777}glass-tabbar{position:absolute;left:13.3px;top:14px;width:355.5px}</style>
+<script>Object.defineProperty(window,'devicePixelRatio',{value:4})</script><body></body>
+<script type="module">
+import '../dist/glass-studio.js';import {solid} from '../studio/icons.js';
+document.body.innerHTML=['dark','light'].map((t,i)=>`<div class="c" id="${'ab'[i]}" data-theme="${t}"><div class="card"></div><div class="card"></div><div class="t">MENUS (UIMENU &amp; .CONTEXTMENU)</div><glass-tabbar pressed value="a" label="T"><button value="a">${solid('slider')}Controls</button><button value="b">${solid('panel')}Surfaces</button><button value="c">${solid('bulge')}Lenses</button><button value="d">${solid('flat')}Settings</button></glass-tabbar></div>`).join('');
+</script>

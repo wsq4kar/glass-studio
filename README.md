@@ -11,7 +11,7 @@ Liquid Glass controls for the web. Touch them, tune the glass, copy the code int
 Set up a control in the studio, press **Get the code** and paste the result. A slider looks like this:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.1.2/dist/glass-studio.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.2.0/dist/glass-studio.js"></script>
 
 <glass-slider min="0" max="100" value="50" label="Volume"></glass-slider>
 ```
@@ -23,7 +23,8 @@ With a bundler: `npm install github:wsq4kar/glass-studio`, then `import 'glass-s
 |---|---|---|
 | `<glass-slider>` | `value`, `input` / `change` | `min` `max` `step` `ticks` `neutral` `thumbless`, slots `start` and `end` for icons |
 | `<glass-switch>` | `checked`, `change` | |
-| `<glass-segmented>`, `<glass-tabbar>` | `value`, `change` | children are plain `<button value="…">` |
+| `<glass-tabbar>` | `value`, `change` | children are plain `<button value="…">` with an `<svg>` and a word; `data-badge="3"` adds a counter, `data-badge=""` a dot |
+| `<glass-segmented>` | `value`, `change` | the same, words only |
 | `<glass-button>` | `click` | `type="submit"` |
 | `<glass-panel>` | | `radius`, any content inside |
 
@@ -43,6 +44,9 @@ measured frame by frame:
 | Speeding up | 66 × 32 pt | 67 × 32 px |
 | Braking | 51 × 40 pt | 51 × 41 px |
 | Pulled past an end | that end moves up to 22 pt, the other 35 % of it, the track gets thinner, the icon moves along | the same rule |
+
+The tab bar follows the same session (2:20) and an iOS 27 capture: bar height, the mark that is wider than its item, a lens 1.28 times as high that shows
+the bar at 0.87 of its size, a stretch of up to 28 % on the way, and labels that change colour exactly along the edge of the glass.
 
 Marks, a neutral value and the thumbless style come from the same session. The look of the lens was compared with an iOS 27 capture in light
 and dark. Apple publishes no parameters, so the optics and springs are fitted, not copied: expect it to be very close, not pixel-identical.
@@ -70,7 +74,7 @@ npm run serve      # http://localhost:4173
 npm test           # drives the controls in Chromium and runs every snippet the studio can produce
 ```
 
-`node scripts/filmstrip.mjs out.png` films a drag frame by frame, handy when changing the springs.
+`node scripts/filmstrip.mjs out.png` and `node scripts/tabstrip.mjs out.png` film a drag frame by frame, handy when changing the springs.
 
 ## Licence
 
