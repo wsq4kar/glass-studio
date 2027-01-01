@@ -97,6 +97,30 @@ const tests = {
     let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 24) n++;
     ok(n > 600, `only ${n} px changed`); ok(!errors.length, errors[0]); await close();
   },
+  async 'speed: dragging over a picture that stands still sends nothing to the GPU, scrolling with it redraws nothing'() {
+    const count = () => { const G = WebGL2RenderingContext.prototype; window.sent = 0; window.drawn = 0; for (const k of ['texImage2D', 'texSubImage2D']) { const o = G[k]; G[k] = function (...a) { if (a.at(-1) instanceof HTMLCanvasElement) window.sent++; return o.apply(this, a); }; } const d = G.drawArrays; G.drawArrays = function (...a) { window.drawn++; return d.apply(this, a); }; };
+    const tag = (t, in_ = '') => `<glass-${t} backdrop="#bg" label="X"${t === 'tabbar' ? ' value="flat"' : ''}>${in_}</glass-${t}>`;
+    for (const [t, in_] of [['slider', ''], ['tabbar', CATALOG.tabs.inner]]) {
+      const { p, errors, close } = await page(`<div id="stage" style="position:sticky;top:0;height:200px"><canvas id="bg" width="560" height="200" style="position:absolute;left:0;top:0"></canvas><div style="position:relative;padding:60px 20px;width:420px">${tag(t, in_)}</div></div><div style="height:2000px"></div><script>{const g=bg.getContext('2d');g.fillStyle='#def';g.fillRect(0,0,560,200)}</script>`, { imports: lib, init: count });
+      await settle(p); const b = await box(p, `glass-${t}`), y = b.y + b.height / 2;
+      await p.mouse.move(b.x + b.width / 2, y); await p.mouse.down(); await until(p, (s) => document.querySelector(s).thumb.press.x > 0.995, 'glass while held', `glass-${t}`);
+      await p.mouse.move(b.x + b.width * 0.6, y, { steps: 4 }); await p.waitForTimeout(200); await p.evaluate(() => { window.sent = window.drawn = 0; });
+      for (let i = 0; i < 12; i++) await p.mouse.move(b.x + b.width * (0.5 + 0.3 * Math.sin(i / 2)), y, { steps: 2 });
+      const r = await p.evaluate(() => [window.sent, window.drawn]); ok(r[1] > 3, `${t}: lens did not move`); ok(r[0] <= 1, `${t}: ${r[0]} uploads in ${r[1]} pictures`);
+      await p.mouse.up(); await settle(p); await p.waitForTimeout(250); await settle(p); await p.evaluate(() => { window.drawn = 0; });
+      for (let i = 1; i < 6; i++) { await p.evaluate((v) => scrollTo(0, v), i * 60); await p.waitForTimeout(40); }
+      ok(await p.evaluate(() => window.drawn) === 0, `${t}: redrawn while scrolling together with its backdrop`); ok(!errors.length, errors[0]); await close();
+    }
+  },
+  async 'speed: late frames simplify glass in motion, and it is sharp again at rest'() {
+    const clock = () => { const raf = window.requestAnimationFrame.bind(window); let t = 0, n = 0; window.slow = false; window.requestAnimationFrame = (f) => raf(() => { if (!n++) queueMicrotask(() => { n = 0; }); if (n === 1) t += window.slow ? 42 : 16.7; f(t); }); };
+    const { p, errors, close } = await page(`<glass-slider pressed value="50" label="A"></glass-slider><script type="module">import { quality } from '${CDN}'; window.level = quality; const e = document.querySelector('glass-slider'); window.keep = () => { e.thumb.v = 0; e.thumb.lag.x = 20 * Math.sin(performance.now() / 90); e.redraw(); };</script>`, { init: clock });
+    await settle(p); const shake = (n) => p.evaluate((n) => new Promise((d) => { const f = () => { window.keep(); --n > 0 ? setTimeout(f, 4) : d(); }; f(); }), n);
+    await shake(60); ok(await p.evaluate(() => window.level()) === 0, 'simplified without a reason');
+    await p.evaluate(() => { window.slow = true; window.timer = setInterval(window.keep, 4); }); await until(p, () => window.level() > 0, 'late frames are noticed'); await p.evaluate(() => clearInterval(window.timer));
+    await settle(p); await p.waitForTimeout(300); await settle(p);
+    const e = await p.evaluate(() => { const s = document.querySelector('glass-slider'); return [s.moving, s.canvas.width / parseFloat(s.canvas.style.width)]; }); ok(e[0] === false && Math.abs(e[1] - 2) < 0.02, `at rest: ${e}`); ok(!errors.length, errors[0]); await close();
+  },
   async 'rest costs nothing: no frames are drawn while idle'() {
     const { p, close } = await page(cases.map(([k, c]) => `<${CATALOG[k].tag}>${inner(k, c)}</${CATALOG[k].tag}>`).join(''), { imports: lib, init: () => { const r = requestAnimationFrame; window.frames_ = 0; window.requestAnimationFrame = (f) => { window.frames_++; return r(f); }; } });
     await settle(p); await p.waitForTimeout(300); await settle(p); const a = await p.evaluate(() => window.frames_); await p.waitForTimeout(700); ok(await p.evaluate(() => window.frames_) === a, 'still drawing at rest'); await close();
@@ -114,7 +138,9 @@ const tests = {
   async 'a cross-origin picture without CORS does not break the control'() {
     const c = await page('<img id="x" src="http://other.test/a.png" width="560" height="100"><glass-slider backdrop="#x" pressed label="A"></glass-slider>', { imports: lib });
     await c.p.route('http://other.test/**', async (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="10"><rect width="50" height="10" fill="red"/></svg>' }));
-    await c.p.reload(); await settle(c.p); ok(await painted(c.p, 'glass-slider') > 500, 'empty'); await c.close();
+    await c.p.reload(); await settle(c.p); ok(await painted(c.p, 'glass-slider') > 500, 'empty');
+    await c.p.evaluate(() => { const k = Object.assign(document.createElement('canvas'), { id: 'fine', width: 560, height: 100 }); k.getContext('2d').fillRect(0, 0, 560, 100); document.body.append(k); document.querySelector('glass-slider').setAttribute('backdrop', '#fine'); });
+    await settle(c.p); ok(await c.p.evaluate(() => !document.querySelector('glass-slider').page.tainted), 'a readable picture is refused after an unreadable one'); await c.close();
   },
 };
 for (const [k, content] of cases) {
@@ -170,7 +196,7 @@ Object.assign(tests, {
   async 'studio: dark theme follows the system, its button switches it, the choice survives a reload'() {
     for (const [colorScheme, first, second] of [['dark', 'dark', 'light'], ['light', 'light', 'dark']]) {
       const c = await browser.newContext({ viewport: { width: 1000, height: 700 }, colorScheme }), p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(String(e)));
-      const theme = () => p.evaluate(() => document.documentElement.dataset.theme), paper = () => p.evaluate(() => { const c = document.querySelector('#scene'), d = c.getContext('2d').getImageData(3, 3, 1, 1).data; return d[0] + d[1] + d[2]; });
+      const theme = () => p.evaluate(() => document.documentElement.dataset.theme), paper = () => p.evaluate(() => { const x = document.querySelector('#scene').getContext('2d'); return [3, 11, 17, 25, 31].map((i) => { const d = x.getImageData(i, i + 2, 1, 1).data; return d[0] + d[1] + d[2]; }).sort((a, b) => a - b)[2]; });
       await p.goto(`${site.url}/`); await until(p, () => document.querySelector('#theme svg'), 'theme button'); ok(await theme() === first, `system ${colorScheme}: ${await theme()}`);
       await p.click('#theme'); await until(p, (t) => document.documentElement.dataset.theme === t, 'theme switched', second); await settle(p);
       const sum = await paper(); ok(second === 'dark' ? sum < 200 : sum > 600, `sheet is not ${second}: ${sum}`);

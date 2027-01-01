@@ -18,7 +18,7 @@ export const CATALOG = {
       { name: 'neutral', label: 'Fill from the middle', on: '50' }, { name: 'thumbless', label: 'No thumb', on: '' },
     ],
     attrs: { min: '0', max: '100', value: '50', label: 'Spacing' }, event: 'input', read: 'el.value',
-    act: (el, s) => s.set({ cell: 24 + el.value * 0.48 }), readout: (el) => Math.round(el.value),
+    act: (el, s) => s.set({ cell: s.spacing(el.value) }), readout: (el) => Math.round(el.value),
   },
   switch: {
     title: 'Switch', icon: 'switch', tag: 'glass-switch', caption: 'Grid lines', params: use(LENS, { edge: 0.17, dispersion: 0.04, lift: 1.5 }), press: true, tint: '#34c759', scale: 1.5, options: [],

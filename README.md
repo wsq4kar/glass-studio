@@ -55,12 +55,12 @@ Every picture here is rendered by the engine itself.
 Two lines are enough:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.2.1/dist/glass-studio.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.3.0/dist/glass-studio.js"></script>
 
 <glass-slider min="0" max="100" value="50" label="Volume"></glass-slider>
 ```
 
-One file, 18 KB gzipped, no dependencies. In the [studio](https://wsq4kar.github.io/glass-studio/), press **Get the code** and take the control with your settings as
+One file, 22 KB gzipped, no dependencies. In the [studio](https://wsq4kar.github.io/glass-studio/), press **Get the code** and take the control with your settings as
 
 - **HTML** with a CDN link,
 - a **React** component,
@@ -79,7 +79,7 @@ With a bundler: `npm install github:wsq4kar/glass-studio`, then `import 'glass-s
 | `<glass-button>` | `click` | `type="submit"` |
 | `<glass-panel>` | | `radius`; any content inside |
 
-They work in forms, answer the keyboard and tell screen readers their role and value. At rest nothing is drawn.
+They work in forms, answer the keyboard and tell screen readers their role and value.
 
 ## Tune the glass
 
@@ -100,6 +100,14 @@ Everything has a default, so a control without attributes already works.
 | `glow` | colour that spills around the lens | slider, switch, tab bar |
 | `milk`, `frost` | milkiness and blur; more of both keeps text readable over busy content | panels, buttons, tab bar |
 | `backdrop` | selector of a picture, canvas or video behind the control, for real refraction in every browser | everywhere |
+
+## Speed
+
+- At rest nothing is drawn, and controls out of sight wait until they are seen.
+- While a lens moves over things that stand still, nothing is sent to the GPU again; only the small box around the lens is rendered. The same goes for scrolling.
+- If frames come late all the same, glass in motion is drawn with fewer pixels. At rest it is always drawn in full.
+
+If you redraw a canvas named in `backdrop`, call `control.invalidate()` afterwards, or `control.backdropChanged()` on every frame of an animation. For a large canvas, give it a method `canvas.glassPaint = (ctx, x, y, w, h) => { … }` that paints just that piece of it: Safari then never has to copy the whole canvas.
 
 ## How close is it to Apple's?
 
@@ -137,12 +145,14 @@ npm install
 npm run build          # src -> dist/glass-studio.js
 npm run serve          # http://localhost:4173
 npm test               # drives every control in Chromium and runs every snippet the studio can produce
-npm run test:firefox   # checks the layout in an installed Firefox
+npm run test:firefox   # layout, themes and drawing in an installed Firefox
+npm run test:webkit    # the same in WebKitGTK, the engine family of Safari
+npm run bench -- firefox   # what a frame costs; see scripts/bench.mjs for the other modes
 ```
 
 | Folder | What is inside |
 |---|---|
-| `src/engine` | the shader, one shared WebGL renderer, springs |
+| `src/engine` | the shader, the shared renderer, the backdrop, the animation loop, springs |
 | `src/elements` | the six controls |
 | `studio` | the page: scene, settings, code generator |
 | `scripts` | build, and cameras that film a drag frame by frame: `filmstrip.mjs`, `tabstrip.mjs`, `readme.mjs` |

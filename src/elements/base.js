@@ -1,4 +1,6 @@
-import { supported } from '../engine/renderer.js';
+import { forget, motionScale, request, sharpenLater, shown, tooSoon } from '../engine/loop.js';
+import { Page } from '../engine/page.js';
+import { release, supported } from '../engine/renderer.js';
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const lessGlass = matchMedia('(prefers-reduced-transparency: reduce)');
@@ -9,7 +11,9 @@ for (const m of [dark, lessGlass, forced]) m.addEventListener('change', refresh)
 addEventListener('resize', refresh);
 document.fonts?.addEventListener('loadingdone', refresh);       // labels painted on canvas follow a web font that arrives late
 addEventListener('glass-context', () => setTimeout(refresh, 50));
-addEventListener('scroll', () => all.forEach((el) => el.hasAttribute('backdrop') && el.invalidate()), { capture: true, passive: true });
+// Scrolling only matters when a control and its backdrop do not move together
+let scrolled = 0;
+addEventListener('scroll', () => { scrolled ||= requestAnimationFrame(() => { scrolled = 0; all.forEach((el) => !el.hidden_ && el.hasAttribute('backdrop') && el.page.moved(el.stageBox) && el.shift()); }); }, { capture: true, passive: true });
 new MutationObserver(refresh).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['data-theme'] });
 
 const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -33,106 +37,113 @@ export class GlassElement extends HTMLElement {
     this.root.innerHTML = `<style>:host{display:inline-block;position:relative;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}:host([hidden]){display:none}canvas{position:absolute;pointer-events:none;display:block}${css}</style>${html}`;
     this.canvas = this.root.querySelector('canvas');
     this.ctx = this.canvas.getContext('2d');
-    this.src = document.createElement('canvas');
-    this._ro = new ResizeObserver(() => this.invalidate());
-    // the room left for the shadow is measured on screen: look again when the control slides or scrolls into view
-    this._io = new IntersectionObserver(() => this.invalidate(), { threshold: [0, 0.5, 1] });
+    this.page = new Page(this); this.stageBox = this;
+    this._ro = new ResizeObserver(() => this.redraw());
+    // out of sight nothing is drawn. The room left for the shadow is measured on screen: look again when it changes
+    this._io = new IntersectionObserver((l) => {
+      const e = l.at(-1); this.hidden_ = !e.isIntersecting;
+      if (!this.hidden_ && (this.dirty || this._room !== this.room(e.boundingClientRect))) this.redraw();
+    }, { rootMargin: '120px', scrollMargin: '120px', threshold: [0, 0.5, 1] });
   }
   connectedCallback() {
     for (const k of ['value', 'checked', 'min', 'max', 'disabled']) if (Object.hasOwn(this, k)) { const v = this[k]; delete this[k]; this[k] = v; }
     all.add(this); this._ro.observe(this); this._io.observe(this); this.invalidate();
   }
-  disconnectedCallback() { all.delete(this); this._ro.disconnect(); this._io.disconnect(); cancelAnimationFrame(this._raf); this._raf = 0; this._last = 0; }
-  attributeChangedCallback() { this.invalidate(); }
+  disconnectedCallback() { all.delete(this); this._ro.disconnect(); this._io.disconnect(); forget(this); release(this); this.page.meta = null; this._raf = 0; this._last = 0; }
+  attributeChangedCallback(name) { if (name === 'backdrop') { this._lumaAt = 0; this.page.changed(); } this.redraw(); }
 
   num(name, fallback) { const v = parseFloat(this.getAttribute(name)); return Number.isFinite(v) ? v : fallback; }
   get disabled() { return this.hasAttribute('disabled'); }
   set disabled(v) { this.toggleAttribute('disabled', !!v); }
+  /** Answers that cannot change within one frame are worked out once. */
+  once(name, f) { const m = this._memo; return m ? (name in m ? m[name] : (m[name] = f())) : f(); }
   get dark() {
-    const own = this.getAttribute('scheme');
-    if (own === 'dark' || own === 'light') return own === 'dark';
-    const near = this.closest('[data-theme]')?.dataset.theme;
-    return near === 'dark' || near === 'light' ? near === 'dark' : dark.matches;
+    return this.once('dark', () => {
+      const own = this.getAttribute('scheme');
+      if (own === 'dark' || own === 'light') return own === 'dark';
+      const near = this.closest('[data-theme]')?.dataset.theme;
+      return near === 'dark' || near === 'light' ? near === 'dark' : dark.matches;
+    });
   }
+  get rtl() { return this.once('rtl', () => getComputedStyle(this).direction === 'rtl'); }
   get accent() { return forced.matches ? 'Highlight' : this.getAttribute('tint') || (this.dark ? '#0091ff' : '#0088ff'); }
   get plain() { return lessGlass.matches || forced.matches || !supported(); }
   get solid() { return lessGlass.matches || forced.matches; }
 
-  /** Something outside changed: draw again, cached layers included. */
-  invalidate() { this.dirty = true; this._next(); }
-  _next() { if (!this._raf && this.isConnected) this._raf = requestAnimationFrame((t) => this._tick(t)); }
+  // ---- what has to be drawn again -------------------------------------------------------------------------
+  /** Everything, the picture behind the control included. Call it after you redraw a canvas named in `backdrop`. */
+  invalidate() { this.page.changed(); this.redraw(); }
+  /** The control itself changed, the picture behind it did not. */
+  redraw() { this.dirty = true; this._next(); }
+  /** The picture behind the control is in motion: follow it, at a pace the machine can keep. */
+  backdropChanged() { this.page.changed(); this._behind = true; this._next(); }
+  /** The control moved over its backdrop. */
+  shift() { this._behind = true; this._next(); }
+  /** Called at rest when the last picture was a simplified one. */
+  sharpen() { this.redraw(); }
+  /** Draw right now instead of in the next frame. */
+  paint() { this.dirty = true; this._tick(performance.now()); }
+
+  _next() { if (!this._raf && this.isConnected) { this._raf = 1; request(this); } }
   _tick(t) {
     this._raf = 0;
+    if (this.hidden_ && this.drawn) { this._last = 0; this.dirty = true; return; }
     const dt = this._last ? Math.min(0.04, (t - this._last) / 1000) : 1 / 60;
+    this._memo = {};
     const moving = this.step ? this.step(dt) : false;
     this._last = moving ? t : 0;
-    this.fresh = this.dirty || this._video; this.dirty = false;                   // fresh: cached layers must be redrawn in this frame
-    this.render();
-    if (moving || this._video) this._next();
+    if (!moving && !this.dirty && this._behind && tooSoon(this)) { this._memo = null; this._next(); return; }
+    // fresh: cached layers must be redrawn in this frame
+    this.own = this.dirty; this.fresh = this.dirty || this._behind || this.page.video; this.moving = moving || this._behind;
+    if (this.page.video) this.page.changed();
+    this.dirty = this._behind = false;
+    this.render(); this.drawn = true; shown(this);
+    this._memo = null;
+    if (moving || this.page.video) this._next();
   }
 
+  /** Free space to the right of the drawn box, up to `_px`: a wider canvas would make the page scroll sideways. `r`: where the
+   *  element itself is; the box inside may swell under a finger, and that must not change the size of the canvas. */
+  room(r) {
+    const k = r.width / (this.offsetWidth || 1) || 1, b = this.stageBox, inner = b === this ? 0 : this.offsetWidth - b.offsetLeft - b.offsetWidth;
+    return Math.round(Math.max(0, Math.min(this._px || 0, (document.documentElement.clientWidth - r.right) / k + inner)));
+  }
   /** Size the canvas over `box`, `pad` CSS px larger on every side. Origin of the context = top left of box. */
   frame(box, px, py) {
     const w = box.offsetWidth, h = box.offsetHeight;
     if (!w || !h) return null;
-    // a canvas that hangs over the right edge of the window would make the page scroll sideways
-    const r = box.getBoundingClientRect();
+    this.stageBox = box; this._px = px;
+    const r = box.getBoundingClientRect(), own = this.getBoundingClientRect(), k = own.width / this.offsetWidth || 1, right = (this._room = this.room(own));
     // k: scale put on the control by its ancestors (transform, entrance animation); pixels follow it
-    const k = r.width / w || 1, right = Math.max(0, Math.min(px, (document.documentElement.clientWidth - r.right) / k));
     const dpr = Math.min(Math.min(devicePixelRatio || 1, 3) * Math.max(1, Math.ceil(k * 4 - 0.4) / 4), 4), W = Math.ceil((w + px + right) * dpr), H = Math.ceil((h + 2 * py) * dpr);
-    const c = this.canvas;
+    const c = this.canvas, { ctx } = this, scale = this.moving ? motionScale(dpr) : dpr, css = `${-px}|${-py}|${W}|${H}|${dpr}`;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    Object.assign(c.style, { left: `${-px}px`, top: `${-py}px`, width: `${W / dpr}px`, height: `${H / dpr}px` });
-    if (this.src.width !== W || this.src.height !== H) { this.src.width = W; this.src.height = H; }
-    const g = { w, h, px, py, dpr, W, H, rect: r, k };
-    for (const ctx of [this.ctx, this.src.getContext('2d')]) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
-      ctx.setTransform(dpr, 0, 0, dpr, px * dpr, py * dpr);
-    }
-    return g;
-  }
-
-  /** Paint what the `backdrop` attribute points at (img, canvas, video) in this control's coordinates. */
-  paintBackdrop(ctx, g) {
-    this._video = false;
-    const sel = this.getAttribute('backdrop');
-    if (!sel || this._tainted) return false;
-    let el = null;
-    try { el = document.querySelector(sel); } catch { return false; }
-    if (!el) return false;
-    const nw = el.videoWidth || el.naturalWidth || el.width, nh = el.videoHeight || el.naturalHeight || el.height;
-    if (!nw || !nh || (el.tagName === 'IMG' && !el.complete)) {
-      if (el !== this._waiting) { this._waiting = el; el.addEventListener(el.tagName === 'VIDEO' ? 'loadeddata' : 'load', () => this.invalidate(), { once: true }); }
-      return false;
-    }
-    this._video = el.tagName === 'VIDEO' && !el.paused;
-    const b = el.getBoundingClientRect(), fit = getComputedStyle(el).objectFit;
-    let w = b.width, h = b.height;
-    if (fit === 'cover' || fit === 'contain') { const k = Math[fit === 'cover' ? 'max' : 'min'](w / nw, h / nh); w = nw * k; h = nh * k; }
-    ctx.save(); ctx.scale(1 / g.k, 1 / g.k);
-    ctx.beginPath(); ctx.rect(b.left - g.rect.left, b.top - g.rect.top, b.width, b.height); ctx.clip();
-    ctx.drawImage(el, b.left - g.rect.left + (b.width - w) / 2, b.top - g.rect.top + (b.height - h) / 2, w, h);
-    ctx.restore();
-    return true;
+    if (this._css0 !== css) { this._css0 = css; Object.assign(c.style, { left: `${-px}px`, top: `${-py}px`, width: `${W / dpr}px`, height: `${H / dpr}px` }); }
+    if (scale < dpr) sharpenLater(this);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.setTransform(dpr, 0, 0, dpr, px * dpr, py * dpr);
+    return { w, h, px, py, dpr, scale, W, H, rect: r, k };
   }
 
   /** Is the `backdrop` under this control bright? null when it is unknown. Looks at most three times a second. */
   brightBehind(g) {
-    if (!this.hasAttribute('backdrop') || this._tainted) return null;
+    if (!this.hasAttribute('backdrop')) return null;
     const now = performance.now();
-    if (this._lumaAt && now - this._lumaAt < 320) return this._bright;
-    const c = (this._probe ||= document.createElement('canvas').getContext('2d', { willReadFrequently: true }));
-    if (!this._lumaAt) { c.canvas.width = 16; c.canvas.height = 4; }
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 16, 4); c.scale(16 / g.w, 4 / g.h);
-    if (!this.paintBackdrop(c, g)) return null;
+    if (this._lumaAt && !this.page.tainted && (!this.fresh || now - this._lumaAt < 320)) return this._bright;
+    const page = this.page.locate(g);
+    if (!page) return null;
+    const c = (this._probe ||= Object.assign(document.createElement('canvas'), { width: 16, height: 4 }).getContext('2d', { willReadFrequently: true })), { rect: r } = g, { b } = page;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 16, 4); c.setTransform(16 / r.width, 0, 0, 4 / r.height, ((b.left - r.left) * 16) / r.width, ((b.top - r.top) * 4) / r.height);
+    page.paint(c, r.left - b.left, r.top - b.top, r.width, r.height);
     this._lumaAt = now;
     try {
       const d = c.getImageData(0, 0, 16, 4).data; let y = 0;
       for (let i = 0; i < d.length; i += 4) y += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
       this._bright = y / 64 / 255 > 0.62;
-    } catch { this._tainted = true; return null; }
+    } catch { page.tainted = true; return null; }
     return this._bright;
   }
+  /** The renderer could not read the picture (no CORS): go on without it. */
+  unreadable() { this.page.tainted = true; this.redraw(); }
 
   /** Pointer position inside `box`, in the control's own px whatever scale its ancestors put on it. */
   local(e, box) { const r = box.getBoundingClientRect(), k = r.width / box.offsetWidth || 1; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; }

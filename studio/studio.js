@@ -39,13 +39,15 @@ let current = 'slider', view = 'dots', hold = false, format = 'html', el = null,
   for (const o of CATALOG[current].options) if (q.has(o.name)) { const v = q.get(o.name); if (o.choices ? o.choices.some(([c]) => c === v) : v === o.on) state[current].opts[o.name] = v; }
   if (/^#[0-9a-f]{6}$/i.test(q.get('tint') || '')) state[current].tint = q.get('tint');
 })();
-function writeHash() {
+/** Not on every step of a slider: Safari allows 100 changes of the address in a few seconds and then throws. */
+function writeHash() { clearTimeout(writeHash.t); writeHash.t = setTimeout(hashNow, 300); }
+function hashNow() {
   const q = new URLSearchParams({ c: current }), s = state[current];
   if (view !== 'dots') q.set('view', view);
   for (const [k, v] of Object.entries(s.vals)) q.set(k, v);
   for (const [k, v] of Object.entries(s.opts)) if (v != null) q.set(k, v);
   if (s.tint) q.set('tint', s.tint);
-  history.replaceState(null, '', `#${q}`);
+  try { history.replaceState(null, '', `#${q}`); } catch { /* the link is a convenience */ }
 }
 /** Attributes that go into the code: the control's own, then everything that differs from the defaults. */
 function attrList(k) {
@@ -72,7 +74,7 @@ function build(k) {
   if (k === 'tabs') e.setAttribute('value', scene.shape);
   if (k === 'segments') e.setAttribute('value', scene.to.angle);
   if (k === 'switch') e.checked = view === 'grid';
-  if (k === 'slider') e.setAttribute('value', Math.round((scene.to.cell - 24) / 0.48));
+  if (k === 'slider') e.setAttribute('value', Math.round(scene.spacingOf(scene.to.cell)));
   if (view !== 'type') e.setAttribute('backdrop', '#scene');
   if (item.event) e.addEventListener(item.event, () => { item.act(e, scene, setView); now(e); });
   e.addEventListener('pointerdown', () => { touched = true; }, { once: true });
@@ -84,7 +86,7 @@ function wirePanel(e) {
   e.querySelector('input')?.addEventListener('input', (ev) => { const t = ev.target.value.trim().toLowerCase(), f = SHAPES.find((p) => t && p.startsWith(t)); if (f || !t) scene.form(f || 'flat'); });
   const [a, b, c] = e.querySelectorAll('.tools button');
   a?.addEventListener('click', () => scene.set({ cell: Math.min(110, scene.to.cell * 1.3) }));
-  b?.addEventListener('click', () => scene.set({ cell: Math.max(24, scene.to.cell / 1.3) }));
+  b?.addEventListener('click', () => scene.set({ cell: Math.max(scene.tight, scene.to.cell / 1.3) }));
   c?.addEventListener('click', () => scene.set({ cell: 48 }));
 }
 let swapping = 0;
@@ -92,12 +94,12 @@ async function show(k, dir = 0) {
   const spot = $('.spot'), old = [...spot.children], turn = ++swapping, d = dir * 90;
   current = k;
   scene.set({ px: -dir * 3 }); setTimeout(() => scene.set({ px: 0 }), 260);
-  for (const o of old) { o.inert = true; o.style.position = 'absolute'; o.style.width = '100%'; play(o, [{ opacity: 1 }, { opacity: 0, transform: `translateX(${-d}px) scale(.9)`, filter: 'blur(10px)' }], { duration: 230, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).finished.then(() => o.remove()); }
+  for (const o of old) { o.inert = true; o.style.position = 'absolute'; o.style.width = '100%'; play(o, [{ opacity: 1 }, { opacity: 0, transform: `translateX(${-d}px) scale(.9)` }], { duration: 230, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).finished.then(() => o.remove()); }
   const box = build(k); el = box.lastElementChild;
   spot.style.setProperty('--scale', CATALOG[k].scale || 1.4);
   if (k !== 'panel' && (hold || !calm())) el.setAttribute('pressed', '');          // arrives as glass, then settles
   spot.append(box);
-  if (old.length || dir) play(box, [{ opacity: 0, transform: `translateX(${d}px) scale(.86)`, filter: 'blur(10px)' }, { opacity: 1, filter: 'blur(0px)', offset: 0.35 }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], { duration: soft.duration, easing: soft.easing, delay: 70, fill: 'backwards' });
+  if (old.length || dir) play(box, [{ opacity: 0, transform: `translateX(${d}px) scale(.86)` }, { opacity: 1, offset: 0.35 }, { opacity: 1, transform: 'none' }], { duration: soft.duration, easing: soft.easing, delay: 70, fill: 'backwards' });
   scene.follow(1100); settings(); code();
   await wait(620);
   if (turn === swapping && !hold) el.removeAttribute('pressed');
@@ -173,13 +175,22 @@ function changed(name) { resetState(); code(name); }
 const hint = { picture: 'With a picture, canvas or video behind the control add <code>backdrop="#its-id"</code>: the glass then bends it in every browser.', other: 'Works on any page. Chromium also bends the page behind panels and bars; Safari and Firefox blur it.' };
 function code(name) {
   const item = CATALOG[current], args = [item, attrList(current), inner(current), css(current)];
-  const text = format === 'react' ? react(...args) : format === 'single' ? single(...args, '  /* The whole engine, 48 KB, goes here when you copy. No network needed */\n') : html(...args);
-  if (text !== lastAttrs) {
-    $('code').innerHTML = paint(text); lastAttrs = text;
-    if (name) for (const a of document.querySelectorAll(`.a[data-a="${name}"]`)) a.animate([{ backgroundColor: 'color-mix(in srgb, var(--accent) 34%, transparent)' }, { backgroundColor: 'transparent' }], { duration: 900, easing: 'ease-out' });
-  }
+  const text = format === 'react' ? react(...args) : format === 'single' ? single(...args, '  /* The whole engine, 58 KB, goes here when you copy. No network needed */\n') : html(...args);
+  lastAttrs = text;
+  // typesetting the code is not worth a frame of the animation: a few times a second is enough
+  if (name) lit.add(name);
+  codeT ||= setTimeout(typeset, name ? 90 : 0);
   $('.hint').innerHTML = view === 'type' ? hint.other : hint.picture;
   writeHash();
+}
+let codeT = 0, shownCode = ''; const lit = new Set();
+function typeset() {
+  codeT = 0;
+  if (shownCode !== lastAttrs) {
+    $('code').innerHTML = paint(lastAttrs); shownCode = lastAttrs;
+    for (const name of lit) for (const a of document.querySelectorAll(`.a[data-a="${name}"]`)) a.animate([{ backgroundColor: 'color-mix(in srgb, var(--accent) 34%, transparent)' }, { backgroundColor: 'transparent' }], { duration: 900, easing: 'ease-out' });
+  }
+  lit.clear();
 }
 async function copy() {
   const item = CATALOG[current], args = [item, attrList(current), inner(current), css(current)];
@@ -191,6 +202,7 @@ async function copy() {
     const t = Object.assign(document.createElement('textarea'), { value: text }); t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove();
   }
   label(ok ? 'check' : 'x', ok ? 'Copied' : 'Press Ctrl+C'); $('.sr').textContent = ok ? 'Code copied' : 'Copying failed';
+  if (!ok) typeset();
   if (!ok) getSelection().selectAllChildren($('code'));
   clearTimeout(copy.t); copy.t = setTimeout(() => label('copy', 'Copy'), 1800);
 }
@@ -206,7 +218,7 @@ function drawer(open) {
 // ---- theme --------------------------------------------------------------------------------------------
 const PAPER = { light: '#f4faff', dark: '#0c1826' }, themeButton = $('#theme');
 /** Everything on canvas in one go, without waiting for the next frame: the transition needs a finished picture. */
-function paintNow() { const t = performance.now(); scene.draw(); for (const e of document.querySelectorAll('glass-slider,glass-switch,glass-segmented,glass-tabbar,glass-button,glass-panel')) if (e.offsetWidth) { e.dirty = true; e._tick(t); } }
+function paintNow() { scene.draw(); for (const e of document.querySelectorAll('glass-slider,glass-switch,glass-segmented,glass-tabbar,glass-button,glass-panel')) if (e.offsetWidth) { e.page.changed(); e.paint(); } }
 function themeLook() {
   const dark = root.dataset.theme === 'dark';
   $('meta[name="theme-color"]').content = PAPER[root.dataset.theme];
@@ -239,8 +251,10 @@ $('#copy').addEventListener('click', copy);
 // the view drifts a little with the pointer, so the bend at the edge of the glass is visible without touching it
 if (matchMedia('(pointer: fine)').matches) $('.stage').addEventListener('pointermove', (e) => { if (!e.buttons && !calm() && sheet()) scene.set({ px: 0.5 - e.clientX / innerWidth, py: 0.5 - e.clientY / innerHeight }); });
 
-// touching the glass or the sheet sends a ring through it
-$('.stage').addEventListener('pointerdown', (e) => { if (sheet() && !e.target.closest('.dock, a, #theme')) { const r = $('.stage').getBoundingClientRect(); scene.ripple(e.clientX - r.left, e.clientY - r.top, e.target.closest('.demo') ? 7 : 16); } });
+// touching the sheet sends a ring through it; on glass a finger sends it when it lets go, so the drag has the machine to itself
+const ring = (e, height) => { if (!sheet()) return; const r = $('.stage').getBoundingClientRect(); scene.ripple(e.clientX - r.left, e.clientY - r.top, height); };
+$('.stage').addEventListener('pointerdown', (e) => { if (e.target.closest('.dock, a, #theme')) return; if (!e.target.closest('.demo')) ring(e, 16); else if (e.pointerType !== 'touch') ring(e, 7); });
+$('.stage').addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && e.target.closest('.demo')) ring(e, 9); });
 
 label('copy', 'Copy'); themeLook(); viewRows(); show(current); applyView();
 
@@ -248,7 +262,7 @@ label('copy', 'Copy'); themeLook(); viewRows(); show(current); applyView();
 (async () => {
   if (calm()) return;
   const late = (sel, frames, delay) => { const e = $(sel); e?.animate(frames, { duration: soft.duration * 1.15, easing: soft.easing, delay, fill: 'backwards' }); };
-  scene.at.cell.x = 24; scene.wake();
+  scene.at.cell.x = scene.tight || 24; scene.wake();
   setTimeout(() => { const [x, y] = scene.origin(); scene.ripple(x, y, 22); }, 420);
   late('.spot', [{ opacity: 0, transform: 'translateY(26px) scale(.9)' }, { opacity: 1, transform: 'none' }], 120);
   late('.dock > *', [{ transform: 'translateY(140px)' }, { transform: 'none' }], 260);

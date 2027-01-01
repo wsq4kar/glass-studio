@@ -25,7 +25,7 @@ export class GlassTabbar extends GlassPicker {
 export class GlassSegmented extends GlassPicker {
   static observedAttributes = ATTRS;
   static roles = ['radiogroup', 'radio', 'aria-checked'];
-  static spec = { bleed: 0, lift: 1.36, inside: 0.86, magnify: 1.05, edge: 0.13, split: 0.13, veil: 0.6, shade: 0.7, light: '#fff', dark: 'rgba(255,255,255,.17)', shadow: true, heavy: 600 };
+  static spec = { bleed: 0, lift: 1.36, inside: 0.86, magnify: 1.05, edge: 0.13, split: 0.13, veil: 0.6, shade: 0.7, light: '#fff', dark: 'rgba(255,255,255,.34)', shadow: true, heavy: 600 };
   constructor() { super(`:host{height:36px;font:500 14px/1 ${FONT}}.bd{display:none}.c{padding:2px}`); }
   get chosen() { return this.dark ? '#fff' : '#000'; }
   paintSheet(ctx, g) {

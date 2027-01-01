@@ -30,8 +30,8 @@ export class GlassPanel extends GlassElement {
     const S = Math.min(g.w, g.h), r = Math.min(this.radius, S / 2), clear = this.hasAttribute('clear');
     const look = this.constructor.look, milk = clear ? 0 : Math.min(1, Math.max(0, this.num('milk', look.milk)));
     const edge = this.num('edge', look.edge) * Math.min(S, 110), frost = this.num('frost', clear ? 0 : look.frost), amount = this.num('refraction', 1);
-    this.bd.style.borderRadius = `${r}px`;
-    const tint = this.getAttribute('tint'), t = tint ? rgba(tint) : null, known = !this.plain && this.paintBackdrop(this.src.getContext('2d'), g);
+    if (this._r !== r) { this._r = r; this.bd.style.borderRadius = `${r}px`; }
+    const tint = this.getAttribute('tint'), t = tint ? rgba(tint) : null, page = this.plain ? null : this.page.locate(g), known = !!page;
     // label colour: the theme's on plain glass, the better of black and white on a tint
     const ink = t && t[3] > 0.5 ? (0.2126 * t[0] ** 2.2 + 0.7152 * t[1] ** 2.2 + 0.0722 * t[2] ** 2.2 > 0.4 ? '#000' : '#fff') : this.dark ? '#fff' : '#000';
     if (this._ink !== ink) this.box.style.setProperty('--glass-ink', this._ink = ink);
@@ -43,13 +43,13 @@ export class GlassPanel extends GlassElement {
       if (matchMedia('(prefers-contrast: more)').matches) { ctx.strokeStyle = this.dark ? '#fff' : '#000'; ctx.stroke(); }
       return;
     }
-    const s = this.num('shadow', 1), tp = this.touch;
-    if (drawGlass(ctx, g.W, g.H, g.dpr, {
-      cx: g.px + g.w / 2, cy: g.py + g.h / 2, w: g.w, h: g.h, radius: r, clear: 1 - milk, dark: this.dark, edge, refraction: amount,
+    const s = this.num('shadow', 1), tp = this.flatLight ? null : this.touch;
+    if (drawGlass(ctx, g, {
+      cx: g.w / 2, cy: g.h / 2, w: g.w, h: g.h, radius: r, clear: 1 - milk, dark: this.dark, edge, refraction: amount,
       frost: known ? frost : 0, dispersion: known ? this.num('dispersion', look.dispersion) : 0, light: this.num('highlight', 1) * (this.dark ? look.rimDark ?? 1.9 : 1), shade: this.num('shade', 1) * (look.shade ?? 1),
-      tint: t ? [t[0], t[1], t[2], t[3] * 0.92] : undefined, backdrop: known ? this.src : null, touch: tp && [tp.x + g.px, tp.y + g.py, this.lightUp?.x ?? 0],
+      tint: t ? [t[0], t[1], t[2], t[3] * 0.92] : undefined, page, touch: tp && [tp.x, tp.y, this.lightUp?.x ?? 0],
       shadow: { y: 4, blur: 9, alpha: (this.dark ? 0.28 : 0.13) * s, line: this.dark ? 0.32 : 0.14 },
-    }) === null) { this._tainted = true; this.invalidate(); }
+    }) === null) this.unreadable();
   }
   _backdrop(g, known, frost, edge, r, amount) {
     let css = 'none';
@@ -89,7 +89,7 @@ export class GlassButton extends GlassPanel {
     this.addEventListener('pointerdown', (e) => {
       if (e.button > 0 || this.disabled) return;
       this.pointer = e.pointerId; this.from = [e.clientX, e.clientY]; at(e); this.lit = 1;
-      this.to.g = Math.min(0.12, 12 / Math.max(this.offsetWidth, this.offsetHeight) + 0.03); this.invalidate();
+      this.to.g = Math.min(0.12, 12 / Math.max(this.offsetWidth, this.offsetHeight) + 0.03); this.redraw();
     });
     addEventListener('pointermove', this._lean = (e) => {
       if (this.pointer !== e.pointerId) return;
@@ -97,18 +97,18 @@ export class GlassButton extends GlassPanel {
       const z = this.getBoundingClientRect().width / this.offsetWidth || 1, dx = (e.clientX - this.from[0]) / z, dy = (e.clientY - this.from[1]) / z, w = this.offsetWidth, h = this.offsetHeight;
       const lim = Math.min(22, 0.3 * Math.min(w, h) + 8), band = (d) => (lim * d) / (Math.abs(d) + lim * 2.2), k = this.num('stretch', 1);
       const a = Math.min(0.18, Math.abs(dx) / (w * 3 + 160)) * k, b = Math.min(0.18, Math.abs(dy) / (h * 3 + 160)) * k;
-      Object.assign(this.to, { x: band(dx) * k, y: band(dy) * k, a: a - b / 2, b: b - a / 2 }); this.invalidate();
+      Object.assign(this.to, { x: band(dx) * k, y: band(dy) * k, a: a - b / 2, b: b - a / 2 }); this.redraw();
     });
-    this._end = (e) => { if (this.pointer !== e.pointerId) return; this.pointer = null; this.lit = 0; Object.assign(this.to, { g: 0, x: 0, y: 0, a: 0, b: 0 }); this.invalidate(); };
+    this._end = (e) => { if (this.pointer !== e.pointerId) return; this.pointer = null; this.lit = 0; Object.assign(this.to, { g: 0, x: 0, y: 0, a: 0, b: 0 }); this.redraw(); };
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, this._end);
     this.addEventListener('click', () => { if (this.getAttribute('type') === 'submit') this.internals.form?.requestSubmit(); });
   }
   connectedCallback() { super.connectedCallback(); addEventListener('pointermove', this._lean); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, this._end); }
   disconnectedCallback() { super.disconnectedCallback(); removeEventListener('pointermove', this._lean); for (const t of ['pointerup', 'pointercancel']) removeEventListener(t, this._end); }
-  attributeChangedCallback() {
+  attributeChangedCallback(name) {
     const l = this.getAttribute('label') || this.getAttribute('aria-label');
     if (l) this.button.setAttribute('aria-label', l); else this.button.removeAttribute('aria-label');
-    this.button.disabled = this.disabled; this.invalidate();
+    this.button.disabled = this.disabled; super.attributeChangedCallback(name);
   }
   step(dt) {
     const m = this.m, force = this.hasAttribute('pressed');

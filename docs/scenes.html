@@ -2,7 +2,8 @@
 <style>
 @font-face { font-family: Roboto; src: url(../assets/roboto/roboto-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; }
 body { margin: 0; overflow: hidden; font-family: Roboto, sans-serif; }
-#scene, #hero { position: absolute; inset: 0; width: 100%; height: 100%; }
+#hero { position: absolute; inset: 0; width: 100%; height: 100%; }
+#scene { position: absolute; inset: -44px; width: calc(100% + 88px); height: calc(100% + 88px); }
 #hero { display: none; }
 .mid { position: absolute; inset: 0; display: grid; place-items: center; }
 .spot { width: 360px; scale: var(--s, 1.3); display: grid; justify-items: center; }
@@ -27,7 +28,7 @@ if (name === 'hero') {
   for (const [k, v] of Object.entries({ clear: '', radius: 200, edge: 0.42, refraction: 1.25, dispersion: 0.3, shade: 0.9, highlight: 1.2, shadow: 1.6, backdrop: '#hero' })) lens.setAttribute(k, v);
   const H = innerHeight, W = innerWidth, size = Math.min(W * 0.137, H * 0.5); lens.style.width = `${size * 1.75}px`; lens.style.height = `${size * 1.16}px`; document.body.append(lens);
   window.place = (u, v) => { lens.style.transform = `translate(${W * u - size * 0.875}px, ${H * v - size * 0.58}px)`; };
-  window.paint = () => { x.drawImage(src, 0, 0, out.width, out.height); x.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); x.font = `800 ${size}px Roboto`; x.letterSpacing = `${-size * 0.03}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = dark ? '#eaf4ff' : '#0b2a4a'; x.fillText('Glass Studio', W / 2, H / 2 + size * 0.03); x.setTransform(1, 0, 0, 1, 0, 0); lens.invalidate(); };
+  window.paint = () => { const e = 44 * (src.width / src.clientWidth); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(src, e, e, src.width - 2 * e, src.height - 2 * e, 0, 0, out.width, out.height); x.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); x.font = `800 ${size}px Roboto`; x.letterSpacing = `${-size * 0.03}px`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = dark ? '#eaf4ff' : '#0b2a4a'; x.fillText('Glass Studio', W / 2, H / 2 + size * 0.03); x.setTransform(1, 0, 0, 1, 0, 0); lens.invalidate(); };
   window.place(0.2, 0.5);
 } else {
   const item = CATALOG[name], e = document.createElement(item.tag); spot.style.setProperty('--s', { switch: 2, button: 1.7, panel: 1.25 }[name] || 1.32);

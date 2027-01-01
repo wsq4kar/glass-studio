@@ -1,19 +1,20 @@
 /* Apple devices use their own system font; everyone else gets Roboto (never Segoe UI through system-ui) */
 @font-face { font-family: Roboto; src: url(../assets/roboto/roboto-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 :root {
-  --ink: #0b1f33; --ink2: rgba(28,56,86,.74); --line: rgba(30,90,150,.15); --sheet: rgba(255,255,255,.86); --press: rgba(120,120,128,.14); --accent: #0071e3; --code-s: #a3300f; --code-t: #0b57b0; --code-a: #6f3fb0;
+  --ink: #0b1f33; --ink2: rgba(28,56,86,.74); --line: rgba(30,90,150,.15); --sheet: #fdfeff; --press: rgba(120,120,128,.14); --accent: #0071e3; --code-s: #a3300f; --code-t: #0b57b0; --code-a: #6f3fb0;
   --paper: #f4faff; --gap: 20px; --side: 320px; --drawer: min(46vh, 400px);
   color-scheme: light; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased;
 }
-:root[data-theme="dark"] { --paper: #0c1826; --ink: #fff; --ink2: rgba(235,235,245,.68); --line: rgba(235,235,245,.14); --sheet: rgba(19,33,51,.88); --press: rgba(120,120,128,.26); --accent: #2997ff; --code-s: #ff9f7a; --code-t: #7cc0ff; --code-a: #d0a8ff; color-scheme: dark; }
+:root[data-theme="dark"] { --paper: #0c1826; --ink: #fff; --ink2: rgba(235,235,245,.68); --line: rgba(235,235,245,.14); --sheet: #122031; --press: rgba(120,120,128,.26); --accent: #2997ff; --code-s: #ff9f7a; --code-t: #7cc0ff; --code-a: #d0a8ff; color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; height: 100dvh; overflow: hidden; background: var(--paper); }
 h1, h2, p { margin: 0; }
 button { font: inherit; }
 a:focus-visible, .quiet:focus-visible, pre:focus-visible, .swatch:focus-visible, select:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
 
-.stage { position: fixed; inset: 0; overflow: hidden; }
-#scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage { position: fixed; inset: 0; overflow: hidden; contain: layout paint; }
+/* larger than the stage by EDGE on every side: the sheet slides by a transform, without being drawn again */
+#scene { position: absolute; inset: -44px; width: calc(100% + 88px); height: calc(100% + 88px); will-change: transform; }
 .top { position: absolute; z-index: 2; left: 28px; right: calc(var(--side) + 2 * var(--gap) + 8px); top: 18px; display: flex; align-items: center; gap: 14px; height: 44px; color: var(--ink); }
 .stage[data-view="type"] .top, .stage[data-view="type"] .caption { visibility: hidden; }
 h1, h2 { font-family: ui-rounded, "SF Pro Rounded", -apple-system, "SF Pro Display", Roboto, "Helvetica Neue", Arial, sans-serif; }
@@ -34,7 +35,7 @@ h1 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .dock { position: absolute; left: calc((100% - var(--side) - var(--gap)) / 2); bottom: 26px; width: min(560px, calc(100% - var(--side) - 4 * var(--gap))); translate: -50% 0; transition: transform .6s var(--spring, ease); }
 .dock glass-tabbar { max-width: none; width: 100%; font-size: 11px; }
 
-.inspector { position: fixed; right: var(--gap); top: var(--gap); bottom: var(--gap); width: var(--side); display: flex; flex-direction: column; border-radius: 30px; overflow: clip; background: var(--sheet); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 0 0 1px var(--line), 0 12px 40px rgba(20,70,120,.12); }
+.inspector { position: fixed; right: var(--gap); top: var(--gap); bottom: var(--gap); width: var(--side); display: flex; flex-direction: column; border-radius: 30px; overflow: clip; background: var(--sheet); box-shadow: 0 0 0 1px var(--line), 0 12px 40px rgba(20,70,120,.12); }
 .head { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 14px 14px 6px 22px; }
 h2 { font-size: 22px; font-weight: 700; letter-spacing: -.015em; }
 .scroll { flex: 1; overflow: hidden auto; padding: 4px 22px 12px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior: contain; }
@@ -64,7 +65,7 @@ h2 { font-size: 22px; font-weight: 700; letter-spacing: -.015em; }
 .quiet.round { width: 40px; height: 40px; border-radius: 20px; padding: 0; justify-content: center; color: var(--ink2); }
 [hidden] { display: none !important; }
 
-.code { position: fixed; left: var(--gap); right: calc(var(--side) + 2 * var(--gap)); bottom: var(--gap); height: var(--drawer); display: flex; flex-direction: column; border-radius: 30px; overflow: clip; background: var(--sheet); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 0 0 1px var(--line), 0 12px 40px rgba(20,70,120,.14); transform: translateY(calc(100% + 40px)); visibility: hidden; transition: transform .6s var(--spring, ease), visibility 0s .5s; }
+.code { position: fixed; left: var(--gap); right: calc(var(--side) + 2 * var(--gap)); bottom: var(--gap); height: var(--drawer); display: flex; flex-direction: column; border-radius: 30px; overflow: clip; background: var(--sheet); box-shadow: 0 0 0 1px var(--line), 0 12px 40px rgba(20,70,120,.14); transform: translateY(calc(100% + 40px)); visibility: hidden; transition: transform .6s var(--spring, ease), visibility 0s .5s; }
 .open .code { transform: none; visibility: visible; transition-delay: 0s; }
 .open .dock { transform: translateY(calc(-1 * var(--drawer) - 4px)); }
 .open .mount { transform: translateY(calc(var(--drawer) / -2 - 8px)); }
@@ -89,10 +90,10 @@ pre { flex: 1; margin: 0; padding: 4px 0 12px; overflow: auto; font: 13px/1.6 ui
   .mount { right: 0; bottom: 74px; top: 40px; transform: none !important; }
   .spot { width: min(340px, calc(100vw - 44px)); --scale: 1 !important; }
   .dock { left: 50%; bottom: 12px; width: calc(100% - 24px); transform: none !important; }
-  .inspector { position: static; width: auto; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .inspector { position: static; width: auto; border-radius: 0; background: none; box-shadow: none; }
   .scroll { overflow: visible; }
   .foot, #close { display: none; }
-  .code { position: static; height: auto; margin: 12px; transform: none; visibility: visible; background: var(--sheet); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .code { position: static; height: auto; margin: 12px; transform: none; visibility: visible; background: var(--sheet); box-shadow: none; }
   .bar { flex-wrap: wrap; } .bar glass-segmented { width: 100%; } .bar glass-button { flex: 1; } .bar .grow { display: none; }
   pre { max-height: 60vh; }
 }

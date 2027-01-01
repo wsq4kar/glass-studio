@@ -4,17 +4,29 @@
 // Continuous corners and the face tone (`face`, light values): ported there from Glass HQ, github.com/Glass-HQ/liquid-glass (MIT, (c) 2026 Glass HQ).
 //
 // What differs from upstream:
-//   * one shape per draw; the runtime renders each control into its own 2D canvas
-//   * the backdrop may be transparent. The optics run twice, over black and over white, and the difference
+//   * one shape per draw, rendered into a box no larger than the glass and its shadow
+//   * what lies behind is put together here: a piece of the page, the bar with its labels, or a slider track drawn
+//     from a formula. While a lens moves over things that stand still, nothing has to be sent to the GPU again
+//   * the backdrop may be transparent. Every sample is shaded twice, over black and over white, and the difference
 //     gives the alpha, so a lens can sit on a page whose pixels a browser does not expose
 //   * u_white: the resting thumb is the same body with an opaque white face, so press is a cross-fade
-//   * u_mask: draws the silhouette only (used to cut the straight track out from under the lens)
 // Not Apple's renderer. Apple publishes behaviour, not parameters; every constant is a fitted preset.
 precision highp float;
 
-uniform sampler2D u_backdrop;   // premultiplied, mipmapped, covers the whole canvas
-uniform vec2  u_size;           // canvas, device px
-uniform float u_dpr;
+uniform sampler2D u_page;       // premultiplied, mipmapped: picture behind the control
+uniform sampler2D u_sheet;      // the bar the lens lies on
+uniform sampler2D u_marks;      // its labels in the chosen colour
+uniform vec4  u_pageUv, u_sheetUv, u_marksUv;   // px -> uv: scale xy, offset xy
+uniform vec3  u_use;            // which of the three there are
+uniform vec3  u_texel;          // their texels per CSS px
+uniform vec4  u_rail;           // track: centre xy, half size xy (px); half size 0: no track
+uniform vec4  u_railColour;     // premultiplied
+uniform vec2  u_fill;           // filled part, from .. to (px)
+uniform vec4  u_fillColour;
+uniform vec4  u_ticks;          // first x, step, count, y
+uniform vec4  u_tickColour;
+uniform float u_height;         // of the drawn box, px
+uniform float u_dpr;            // px per CSS px
 uniform vec4  u_shape;          // centre xy, half size xy (device px)
 uniform float u_radius;
 uniform float u_clear;          // 0 regular (frosted) .. 1 clear (lens)
@@ -33,15 +45,12 @@ uniform vec4  u_tint;           // straight rgba
 uniform vec3  u_touch;          // xy device px, strength
 uniform float u_white;
 uniform float u_veil;           // how much a clear lens lifts what is inside it
-uniform float u_alpha;          // 1: backdrop may be transparent
-uniform float u_mask;
 uniform float u_solid;          // Reduce Transparency
 out vec4 outColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float HALF_PI = 1.5707963;
 const float SQUIRCLE = 0.8125;
-vec3 g_bg;                      // what lies under a transparent backdrop in this evaluation
 
 vec2 transition(float s, float psi) {
   float pa = HALF_PI - 0.7853982 * s;
@@ -83,12 +92,34 @@ float shapeDistance(vec2 rel, vec2 h, float rIn, out vec2 normal) {
   return -(m - hk * hk * k * 0.25);
 }
 
-vec3 bg(vec2 px, float lod) { vec4 t = textureLod(u_backdrop, px / u_size, lod); return t.rgb + g_bg * (1.0 - t.a); }
-vec3 frostAt(vec2 px, float lod) {
-  if (lod <= 0.05) return bg(px, 0.0);
-  float r = exp2(lod) * 0.6;
-  vec3 acc = bg(px, lod) * 2.0;
-  for (int k = 0; k < 6; k++) { float a = float(k) * 1.0471976 + 0.5236; acc += bg(px + vec2(cos(a), sin(a)) * r, lod); }
+float roundBox(vec2 p, vec2 h, float r) { vec2 q = abs(p) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+float lodOf(float sigma, float texel) { return sigma <= 0.05 ? 0.0 : max(0.0, log2(sigma * texel / 0.4)); }
+vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
+
+// what is behind the glass at `px`, blurred by about `sigma` CSS px; premultiplied
+vec4 behind(vec2 px, float sigma) {
+  vec4 c = vec4(0.0);
+  if (u_use.x > 0.5) c = textureLod(u_page, px * u_pageUv.xy + u_pageUv.zw, lodOf(sigma, u_texel.x));
+  if (u_use.y > 0.5) c = over(textureLod(u_sheet, px * u_sheetUv.xy + u_sheetUv.zw, lodOf(sigma, u_texel.y)), c);
+  if (u_use.z > 0.5) c = over(textureLod(u_marks, px * u_marksUv.xy + u_marksUv.zw, lodOf(sigma, u_texel.z)), c);
+  if (u_rail.z > 0.0) {
+    float soft = 1.0 + 2.5 * sigma * u_dpr;
+    float rail = clamp(0.5 - roundBox(px - u_rail.xy, u_rail.zw, min(u_rail.z, u_rail.w)) / soft, 0.0, 1.0);
+    c = over(u_railColour * rail, c);
+    float half_ = (u_fill.y - u_fill.x) * 0.5;
+    if (half_ > 0.1) c = over(u_fillColour * min(rail, clamp(0.5 - roundBox(px - vec2(u_fill.x + half_, u_rail.y), vec2(half_, u_rail.w), min(half_, u_rail.w)) / soft, 0.0, 1.0)), c);
+    if (u_ticks.z > 1.0) {
+      float i = clamp(floor((px.x - u_ticks.x) / u_ticks.y + 0.5), 0.0, u_ticks.z - 1.0);
+      c = over(u_tickColour * clamp(0.5 - (length(px - vec2(u_ticks.x + i * u_ticks.y, u_ticks.w)) - 1.5 * u_dpr) / soft, 0.0, 1.0), c);
+    }
+  }
+  return c;
+}
+vec4 frostAt(vec2 px, float sigma) {
+  if (sigma <= 0.05) return behind(px, 0.0);
+  float r = max(1.5 * sigma, 0.6 / max(u_texel.x, 1.0)) * u_dpr;
+  vec4 acc = behind(px, sigma) * 2.0;
+  for (int k = 0; k < 6; k++) { float a = float(k) * 1.0471976 + 0.5236; acc += behind(px + vec2(cos(a), sin(a)) * r, sigma); }
   return acc / 8.0;
 }
 float gaussianEdge(float x) {
@@ -111,88 +142,90 @@ float bezelShift(float x) {
   return (u_opt.z + tau * (1.0 - pow(1.0 - x, pw))) * (-rxy / max(-rz, 1e-3));
 }
 
-vec2 g_p, g_n; float g_d, g_cover, g_dark;
-
-vec3 body() {
-  float px = u_dpr, within = max(-g_d, 0.0), x = clamp(within / u_bezel, 0.0, 1.0);
-  float S = 2.0 * min(u_shape.z, u_shape.w);
-  float D = u_bezel * bezelShift(x) * u_amount;
-  vec2 at = u_shape.xy + (g_p - u_shape.xy) / u_magnify - g_n * D;
-  float thick = 1.0 - pow(1.0 - x, u_opt.w);
-  float sigma = u_frost * mix(0.3, 1.0, smoothstep(0.1, 0.7, x));
-  float lod = sigma <= 0.05 ? 0.0 : max(0.0, log2(sigma * u_dpr / 0.4));
-  vec3 seen = frostAt(at, lod);
-  float split = min(u_dispersion * (D + 0.06 * S) * (1.0 - smoothstep(u_spread * 0.45, u_spread, within)), 4.0 * px);
-  if (split > 0.05 * px) {
-    vec2 sp = g_n * split;
-    vec3 c0 = frostAt(at - sp, lod), c1 = frostAt(at - 0.5 * sp, lod), c3 = frostAt(at + 0.5 * sp, lod), c4 = frostAt(at + sp, lod);
-    seen = vec3(0.5 * (c0.r + c1.r), seen.g * 0.5 + 0.25 * (c1.g + c3.g), 0.5 * (c3.b + c4.b));
-  }
-
+// Everything that depends on the place in the glass but not on what is behind it, worked out once per pixel
+struct Light { float veil, shade, bottom, tint, line, env, lit, rim, touch; };
+vec3 shadeOne(vec3 seen, vec3 env, Light g) {
   vec4 F = mix(vec4(0.592, 0.4, 0.0, 0.9), vec4(0.125, 0.97, 0.60, 0.75), u_tone);
-  vec3 clearFace = seen + (1.0 - seen) * (u_veil * mix(0.06, 0.095, u_tone) * thick);
-  seen = mix(face(seen, F), clearFace, u_clear);
-
-  // clear body: a soft shade under the top rim that fades to nothing by the middle (WWDC25 284 and the iOS 27
-  // capture both show it), light collected at the bottom
-  float v = (g_p.y - u_shape.y) / u_shape.w;    // -1 top .. +1 bottom
-  float topShade = smoothstep(-1.0, -0.72, v) * (1.0 - smoothstep(-0.62, 0.02, v)) + 0.35 * (1.0 - smoothstep(-1.0, -0.72, v));
-  seen *= 1.0 - u_clear * u_shade * mix(0.072, 0.17, u_tone) * topShade;
-  seen += (1.0 - seen) * u_clear * u_light * mix(0.22, 0.03, u_tone) * smoothstep(0.1, 0.95, v);
-
-  if (u_tint.a > 0.0) {
-    float l = dot(seen, LUMA);
-    seen = mix(seen, clamp(u_tint.rgb * (0.86 + 0.2 * l), 0.0, 1.0), u_tint.a * mix(0.8, 1.0, smoothstep(0.0, 0.3, x)));   // coloured glass is thinner, so paler, at the rim
-  }
-
-  float up = -g_n.y;                            // 1 on the top edge, -1 on the bottom edge
-  float flank = 1.0 - abs(up);
-  // contour: dark line on the silhouette, strongest towards the upper left
-  float corner = clamp(dot(g_n, normalize(vec2(-0.5, -0.86))), 0.0, 1.0);
-  float line = 1.0 - smoothstep(0.35 * px, 1.35 * px, within);
-  float contour = mix(0.10 + 0.34 * corner + 0.10 * flank, 0.30 * flank + 0.08, u_tone);
-  seen *= 1.0 - clamp(u_shade * contour * line * mix(0.35, 1.0, u_clear), 0.0, 1.0);
-  seen *= 1.0 - clamp(u_shade * u_clear * mix(0.07, 0.12, u_tone) * flank * (1.0 - smoothstep(1.5 * px, 9.0 * px, within)), 0.0, 1.0);
-
-  // rim light: Fresnel reflection of what lies just outside, lit from above, weaker on the far rim
-  float gx = u_opt.y * u_opt.w * pow(1.0 - x, u_opt.w - 1.0), nz = inversesqrt(1.0 + gx * gx);
-  float fres = pow(1.0 - nz, 5.0) * (1.0 - smoothstep(0.0, 1.4 * px, within)) + 0.04 * (1.0 - smoothstep(0.0, 7.0 * px, within));
-  if (within < 7.0 * px) {
-    vec3 env = bg(g_p + g_n * (within + 3.0 * px), max(0.0, log2(3.0 * u_dpr)));
-    float lit = mix(pow(max(-up, 0.0), 2.0) + 0.55 * max(g_n.x, 0.0) + 0.25 * pow(max(up, 0.0), 6.0),
-                    pow(max(up, 0.0), 4.0) + 0.9 * pow(max(-up, 0.0), 4.0), u_tone);
-    vec3 envLit = env + (1.0 - env) * clamp(lit, 0.0, 1.0);
-    seen = mix(seen, envLit, clamp(fres * u_light * mix(0.95, 0.42, u_tone), 0.0, 1.0));
-  }
-  seen += (1.0 - seen) * clamp(u_light * mix(0.24, 0.07, u_tone) * (1.0 - smoothstep(0.5 * px, 2.0 * px, within)), 0.0, 1.0) * (1.0 - 0.8 * corner * (1.0 - u_tone) * u_clear);
-  float pd = length(g_p - u_touch.xy) / (0.6 * S + 24.0 * px);
-  seen += (1.0 - seen) * u_touch.z * 0.18 * exp(-pd * pd);
-
+  vec3 clearFace = seen + (1.0 - seen) * g.veil;
+  seen = u_clear > 0.999 ? clearFace : mix(face(seen, F), clearFace, u_clear);
+  seen *= g.shade;
+  seen += (1.0 - seen) * g.bottom;
+  if (u_tint.a > 0.0) seen = mix(seen, clamp(u_tint.rgb * (0.86 + 0.2 * dot(seen, LUMA)), 0.0, 1.0), g.tint);
+  seen *= g.line;
+  seen = mix(seen, env + (1.0 - env) * g.lit, g.env);
+  seen += (1.0 - seen) * g.rim;
+  seen += (1.0 - seen) * g.touch;
   seen = mix(seen, u_tone > 0.5 ? vec3(0.17, 0.17, 0.18) : vec3(0.965, 0.965, 0.972), u_solid);
   return mix(seen, vec3(1.0), u_white);
 }
 
 void main() {
-  g_p = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y);
-  g_d = shapeDistance(g_p - u_shape.xy, u_shape.zw, u_radius, g_n);
-  float l2 = dot(g_n, g_n);
-  g_n = l2 > 1e-8 ? g_n * inversesqrt(l2) : vec2(0.0, -1.0);
-  g_cover = clamp(0.5 - g_d / max(u_dpr, 1.0), 0.0, 1.0);
-  if (u_mask > 0.5) { outColor = vec4(g_cover); return; }
-  g_dark = 0.0;
-  if (g_cover < 1.0) {
+  vec2 p = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y), n;
+  float d = shapeDistance(p - u_shape.xy, u_shape.zw, u_radius, n), l2 = dot(n, n), px = u_dpr;
+  n = l2 > 1e-8 ? n * inversesqrt(l2) : vec2(0.0, -1.0);
+  float cover = clamp(0.5 - d / max(px, 1.0), 0.0, 1.0), dark = 0.0;
+  if (cover < 1.0) {
     vec2 nn;
-    float fall = shapeDistance(g_p - u_shape.xy - vec2(0.0, u_shadow.x), u_shape.zw, u_radius, nn);
-    g_dark = u_shadow.z * (1.0 - gaussianEdge(fall / max(u_shadow.y, 1.0)));
-    float hair = (1.0 - g_cover) * (1.0 - smoothstep(0.2 * u_dpr, 1.0 * u_dpr, g_d));
-    g_dark = 1.0 - (1.0 - g_dark) * (1.0 - u_shadow.w * mix(0.35, 1.0, 1.0 - abs(g_n.y)) * hair);
+    float fall = shapeDistance(p - u_shape.xy - vec2(0.0, u_shadow.x), u_shape.zw, u_radius, nn);
+    dark = u_shadow.z * (1.0 - gaussianEdge(fall / max(u_shadow.y, 1.0)));
+    float hair = (1.0 - cover) * (1.0 - smoothstep(0.2 * px, 1.0 * px, d));
+    dark = 1.0 - (1.0 - dark) * (1.0 - u_shadow.w * mix(0.35, 1.0, 1.0 - abs(n.y)) * hair);
   }
-  if (g_cover <= 0.0) { outColor = vec4(0.0, 0.0, 0.0, g_dark); return; }
-  float under = (1.0 - g_cover) * g_dark;
-  g_bg = vec3(0.0);
-  vec3 k = body();
-  float through = 0.0;                          // share of the page that shows through the glass
-  if (u_alpha > 0.5) { g_bg = vec3(1.0); through = clamp(dot(body() - k, vec3(1.0 / 3.0)), 0.0, 1.0); }
-  float a = g_cover * (1.0 - through) + under;
-  outColor = vec4(min(k * g_cover, vec3(a)), a);
+  if (cover <= 0.0) { outColor = vec4(0.0, 0.0, 0.0, dark); return; }
+
+  // refraction: one image, blurred more where the glass is thick
+  float within = max(-d, 0.0), x = clamp(within / u_bezel, 0.0, 1.0), S = 2.0 * min(u_shape.z, u_shape.w);
+  float D = u_bezel * bezelShift(x) * u_amount;
+  vec2 at = u_shape.xy + (p - u_shape.xy) / u_magnify - n * D;
+  float thick = 1.0 - pow(1.0 - x, u_opt.w);
+  vec3 K = vec3(0.0), W = vec3(1.0);            // the same picture over black and over white
+  if (u_white < 0.999) {
+    float sigma = u_frost * mix(0.3, 1.0, smoothstep(0.1, 0.7, x));
+    vec4 c = frostAt(at, sigma);
+    K = c.rgb; W = c.rgb + (1.0 - c.a);
+    float split = min(u_dispersion * (D + 0.06 * S) * (1.0 - smoothstep(u_spread * 0.45, u_spread, within)), 4.0 * px);
+    if (split > 0.05 * px) {
+      vec2 sp = n * split;
+      vec4 c0 = frostAt(at - sp, sigma), c1 = frostAt(at - 0.5 * sp, sigma), c3 = frostAt(at + 0.5 * sp, sigma), c4 = frostAt(at + sp, sigma);
+      K = vec3(0.5 * (c0.r + c1.r), c.g * 0.5 + 0.25 * (c1.g + c3.g), 0.5 * (c3.b + c4.b));
+      W = K + vec3(1.0 - 0.5 * (c0.a + c1.a), 1.0 - 0.5 * c.a - 0.25 * (c1.a + c3.a), 1.0 - 0.5 * (c3.a + c4.a));
+    }
+  }
+
+  Light g;
+  g.veil = u_veil * mix(0.06, 0.095, u_tone) * thick;
+  // clear body: a soft shade under the top rim that fades to nothing by the middle (WWDC25 284 and the iOS 27
+  // capture both show it), light collected at the bottom
+  float v = (p.y - u_shape.y) / u_shape.w;      // -1 top .. +1 bottom
+  float topShade = smoothstep(-1.0, -0.72, v) * (1.0 - smoothstep(-0.62, 0.02, v)) + 0.35 * (1.0 - smoothstep(-1.0, -0.72, v));
+  g.shade = 1.0 - u_clear * u_shade * mix(0.072, 0.17, u_tone) * topShade;
+  g.bottom = u_clear * u_light * mix(0.22, 0.03, u_tone) * smoothstep(0.1, 0.95, v);
+  g.tint = u_tint.a * mix(0.8, 1.0, smoothstep(0.0, 0.3, x));   // coloured glass is thinner, so paler, at the rim
+  float up = -n.y, flank = 1.0 - abs(up);       // up: 1 on the top edge, -1 on the bottom edge
+  // contour: dark line on the silhouette, strongest towards the upper left
+  float corner = clamp(dot(n, normalize(vec2(-0.5, -0.86))), 0.0, 1.0);
+  float line = 1.0 - smoothstep(0.35 * px, 1.35 * px, within);
+  float contour = mix(0.10 + 0.34 * corner + 0.10 * flank, 0.30 * flank + 0.08, u_tone);
+  g.line = (1.0 - clamp(u_shade * contour * line * mix(0.35, 1.0, u_clear), 0.0, 1.0))
+         * (1.0 - clamp(u_shade * u_clear * mix(0.07, 0.12, u_tone) * flank * (1.0 - smoothstep(1.5 * px, 9.0 * px, within)), 0.0, 1.0));
+  // rim light: Fresnel reflection of what lies just outside, lit from above, weaker on the far rim
+  g.env = 0.0; g.lit = 0.0;
+  vec3 envK = vec3(0.0), envW = vec3(1.0);
+  if (within < 7.0 * px && u_white < 0.999) {
+    float gx = u_opt.y * u_opt.w * pow(1.0 - x, u_opt.w - 1.0), nz = inversesqrt(1.0 + gx * gx);
+    float fres = pow(1.0 - nz, 5.0) * (1.0 - smoothstep(0.0, 1.4 * px, within)) + 0.04 * (1.0 - smoothstep(0.0, 7.0 * px, within));
+    vec4 e = behind(p + n * (within + 3.0 * px), 1.2);
+    envK = e.rgb; envW = e.rgb + (1.0 - e.a);
+    g.lit = clamp(mix(pow(max(-up, 0.0), 2.0) + 0.55 * max(n.x, 0.0) + 0.25 * pow(max(up, 0.0), 6.0),
+                      pow(max(up, 0.0), 4.0) + 0.9 * pow(max(-up, 0.0), 4.0), u_tone), 0.0, 1.0);
+    g.env = clamp(fres * u_light * mix(0.95, 0.42, u_tone), 0.0, 1.0);
+  }
+  g.rim = clamp(u_light * mix(0.24, 0.07, u_tone) * (1.0 - smoothstep(0.5 * px, 2.0 * px, within)), 0.0, 1.0) * (1.0 - 0.8 * corner * (1.0 - u_tone) * u_clear);
+  float pd = length(p - u_touch.xy) / (0.6 * S + 24.0 * px);
+  g.touch = u_touch.z * 0.18 * exp(-pd * pd);
+
+  vec3 k = shadeOne(K, envK, g);
+  float through = clamp(dot(shadeOne(W, envW, g) - k, vec3(1.0 / 3.0)), 0.0, 1.0);   // share of the page that shows through
+  float a = cover * (1.0 - through) + (1.0 - cover) * dark;
+  outColor = vec4(min(k * cover, vec3(a)), a);
 }

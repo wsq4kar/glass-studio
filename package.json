@@ -1,6 +1,6 @@
 {
   "name": "glass-studio",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Liquid Glass controls for the web: tune them in the studio, copy the code, paste it into your project.",
   "license": "MIT",
   "type": "module",
@@ -20,7 +20,9 @@
     "check": "node scripts/build.mjs --check",
     "serve": "python3 -m http.server 4173",
     "test": "node tests/run.mjs",
-    "test:firefox": "node tests/firefox.mjs"
+    "test:firefox": "node tests/engines.mjs firefox",
+    "test:webkit": "node tests/engines.mjs webkit",
+    "bench": "node scripts/bench.mjs"
   },
   "devDependencies": {
     "@phosphor-icons/core": "^2.1.1",

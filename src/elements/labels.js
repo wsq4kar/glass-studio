@@ -18,13 +18,14 @@ function icon(svg, colour, w, h, ready) {
 
 export class Labels {
   constructor(host, changed) {
-    this.host = host; this.changed = changed; this.pictures = new Map(); this.items = null;
+    this.host = host; this.changed = changed; this.pictures = new Map(); this.items = null; this.version = 0;
     this.watch = new MutationObserver(() => this.reset());
     document.fonts?.addEventListener('loadingdone', () => this.reset());
   }
   connect() { this.watch.observe(this.host, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'd', 'data-badge', 'width', 'height'] }); }
   disconnect() { this.watch.disconnect(); }
-  reset() { this.items = null; this.pictures.clear(); this.changed(); }
+  reset() { this.items = null; this.drop(); }
+  drop() { this.version++; this.pictures.clear(); this.changed(); }
 
   /** Where every word and icon sits, in the bar's own px whatever transform it wears. */
   measure(box) {
@@ -56,7 +57,7 @@ export class Labels {
     for (const it of this.items) {
       for (const p of it.parts) {
         if (p.svg) {
-          const img = icon(p.svg, colour, Math.ceil(p.w * g.dpr), Math.ceil(p.h * g.dpr), () => { this.pictures.clear(); this.changed(); });
+          const img = icon(p.svg, colour, Math.ceil(p.w * g.dpr), Math.ceil(p.h * g.dpr), () => this.drop());
           if (img.complete && img.naturalWidth) ctx.drawImage(img, p.x, p.y, p.w, p.h); else whole = false;
         } else {
           ctx.font = `${p.style} ${Math.max(heavy, p.weight)} ${p.size} ${p.family}`;
@@ -68,7 +69,7 @@ export class Labels {
       }
       if (it.badge != null) this.badge(ctx, it);
     }
-    if (whole) { if (this.pictures.size > 8) this.pictures.clear(); this.pictures.set(key, c); }
+    if (whole) { if (this.pictures.size > 3) this.pictures.delete(this.pictures.keys().next().value); this.pictures.set(key, c); }
     return c;
   }
   /** data-badge="3" is a counter, data-badge="" a dot. */
