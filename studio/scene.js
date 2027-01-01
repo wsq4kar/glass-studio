@@ -35,6 +35,8 @@ export class Scene {
   show(view) { this.kind = view === 'dots' ? 'grid' : view; if (view === 'dots' || view === 'grid') this.to.dots = view === 'dots' ? 1 : 0; this.stale = true; this.wake(); }
   set(patch) { Object.assign(this.to, patch); this.wake(); }
   form(name) { this.shape = name; this.set(Object.fromEntries(SHAPES.slice(1).map((s) => [s, s === name ? 1 : 0]))); }
+  /** The shape whose name begins like this; nothing typed means flat. */
+  find(text) { const t = text.trim().toLowerCase(), f = SHAPES.find((s) => t && s.startsWith(t)); if (f || !t) this.form(f || 'flat'); }
   /** A ring that runs through the sheet from a point (stage px). */
   ripple(x, y, height = 14) { this.waves.push({ x: x + EDGE, y: y + EDGE, height, t: 0 }); if (this.waves.length > 3) this.waves.shift(); this.wake(); }
   /** Keep the glass in step with the page for `ms` (entrances and exits move the controls themselves). */

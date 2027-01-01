@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Surfaces out of a button</title><style>body{margin:0;font:15px -apple-system,Roboto,sans-serif}canvas#bg{position:absolute;left:0;top:0}glass-button{position:absolute}#m1{left:24px;bottom:24px}#m2{left:330px;top:24px;width:48px;--glass-pad:0}</style>
+<script>
+let now=0,q=[],id=0; window.requestAnimationFrame=(f)=>{q.push([++id,f]);return id}; window.cancelAnimationFrame=(i)=>{q=q.filter(x=>x[0]!==i)}; performance.now=()=>now;
+window.advance=(ms)=>{now+=ms;const r=q;q=[];r.forEach(([,f])=>f(now))}; setInterval(()=>{if(!window.manual)advance(16)},16);
+</script>
+<body><canvas id="bg" width="1360" height="880" style="width:680px;height:440px"></canvas>
+<script type="module">
+import '../dist/glass-studio.js'; import { solid, icon } from '../studio/icons.js';
+const dark = location.search.includes('dark'), b = location.search.includes('page') ? '' : 'backdrop="#bg"'; document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+const g = bg.getContext('2d'); g.fillStyle = dark ? '#0c1826' : '#f4faff'; g.fillRect(0, 0, 1360, 880); g.fillStyle = dark ? '#35689c' : '#9ccaf2';
+for (let x = 12; x < 1360; x += 48) for (let y = 14; y < 880; y += 48) { g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); }
+document.body.insertAdjacentHTML('beforeend', `<glass-button id="m1" ${b}>${solid('wave').replace('<svg', '<svg width="22"')}Shape</glass-button><glass-button id="m2" ${b}>${icon('x').replace('<svg', '<svg width="22"')}</glass-button>
+<glass-menu id="menu" for="m1" value="wave" ${b}>${['flat', 'wave', 'bulge', 'pinch'].map((v) => `<button value="${v}">${solid(v)}${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}<hr><button value="x" data-role="destructive">${icon('rotate-ccw')}Reset</button></glass-menu>
+<glass-alert id="alert" for="m2" ${b} heading="Discard the changes?" message="The shape goes back to flat."><button value="no">Cancel</button><button value="yes" data-role="destructive">Discard</button></glass-alert>`);
+setTimeout(() => window.manual = true, 500);
+</script>

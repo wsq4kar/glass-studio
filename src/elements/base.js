@@ -113,7 +113,7 @@ export class GlassElement extends HTMLElement {
     const w = box.offsetWidth, h = box.offsetHeight;
     if (!w || !h) return null;
     this.stageBox = box; this._px = px;
-    const r = box.getBoundingClientRect(), own = this.getBoundingClientRect(), k = own.width / this.offsetWidth || 1, right = (this._room = this.room(own));
+    const r = box.getBoundingClientRect(), own = this.getBoundingClientRect(), k = this.zoom ?? (own.width / this.offsetWidth || 1), right = (this._room = this.room(own));
     // k: scale put on the control by its ancestors (transform, entrance animation); pixels follow it
     const dpr = Math.min(Math.min(devicePixelRatio || 1, 3) * Math.max(1, Math.ceil(k * 4 - 0.4) / 4), 4), W = Math.ceil((w + px + right) * dpr), H = Math.ceil((h + 2 * py) * dpr);
     const c = this.canvas, { ctx } = this, scale = this.moving ? motionScale(dpr) : dpr, css = `${-px}|${-py}|${W}|${H}|${dpr}`;
@@ -123,6 +123,9 @@ export class GlassElement extends HTMLElement {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.setTransform(dpr, 0, 0, dpr, px * dpr, py * dpr);
     return { w, h, px, py, dpr, scale, W, H, rect: r, k };
   }
+
+  /** A large surface in motion needs no more than about a million pixels; it is drawn in full as soon as it rests. */
+  lighten(g, w, h) { const s = this.moving ? Math.max(1, Math.sqrt(1.1e6 / (w * h))) : 9; if (s < g.scale) { g.scale = s; sharpenLater(this); } }
 
   /** Is the `backdrop` under this control bright? null when it is unknown. Looks at most three times a second. */
   brightBehind(g) {

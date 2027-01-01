@@ -20,11 +20,14 @@ async function page(body, { ctx = {}, init, imports = '' } = {}) {
   return { p, errors, close: () => c.close() };
 }
 const lib = `<script type="module" src="${CDN}"></script>`;
-const box = (p, sel) => p.locator(sel).boundingBox();
+const box = (p, sel) => p.locator(sel).first().boundingBox();
 const painted = (p, sel) => p.evaluate((s) => { const c = [...document.querySelector(s).shadowRoot.querySelectorAll('canvas')].at(-1); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; return n; }, sel);
 // Wait for a state, never for a guessed time: software rendering on a CI machine is many times slower than a GPU.
-const until = async (p, f, what, arg) => { try { await p.waitForFunction(f, arg, { timeout: 20000, polling: 40 }); } catch { throw new Error(`never happened: ${what}`); } };
-const settle = (p) => until(p, () => { const l = [...document.querySelectorAll('glass-slider,glass-switch,glass-segmented,glass-tabbar,glass-button,glass-panel')]; return l.length && l.every((e) => e.canvas && (!e.offsetWidth || e.canvas.style.width) && !e._raf); }, 'controls drawn and at rest');
+const until = async (p, f, what, arg) => { try { await p.waitForFunction(f, arg, { timeout: 60000, polling: 40 }); } catch { const busy = await p.evaluate(() => [...document.querySelectorAll('*')].filter((e) => e._raf || (e.canvas && e.offsetWidth && !e.canvas.style.width)).map((e) => `${e.localName}#${e.id}${e._raf ? '' : ' (never drawn)'}`).join()).catch(() => ''); throw new Error(`never happened: ${what} ${busy}`); } };
+const opener = (k) => (CATALOG[k].before ? '#' + CATALOG[k].attrs.for : null);
+/** Menus, alerts and sheets show up when their button is pressed. */
+const reveal = async (p, k) => { if (!opener(k)) return; await p.click(opener(k)); await until(p, (t) => { const e = document.querySelector(t), v = e.p?.x ?? (e.open ? 1 : 0); return v > 0.95 && !e._raf; }, `${k} opens`, CATALOG[k].tag); };
+const settle = (p) => until(p, () => { const l = [...document.querySelectorAll('glass-slider,glass-switch,glass-segmented,glass-tabbar,glass-button,glass-panel,glass-sheet,glass-search')]; return l.length && l.every((e) => e.canvas && (!e.offsetWidth || e.canvas.style.width || e.matches('glass-sheet:not([open])')) && !e._raf); }, 'controls drawn and at rest');
 const inner = (k, c) => (k === 'panel' ? CATALOG.panel.contents[c] : CATALOG[k].inner || ''), css = (k, c) => (k === 'panel' ? CATALOG.panel.css[c] : '');
 const cases = [...Object.keys(CATALOG).filter((k) => k !== 'panel').map((k) => [k]), ['panel', 'search'], ['panel', 'toolbar'], ['panel', 'card']];
 
@@ -121,6 +124,37 @@ const tests = {
     await settle(p); await p.waitForTimeout(300); await settle(p);
     const e = await p.evaluate(() => { const s = document.querySelector('glass-slider'); return [s.moving, s.canvas.width / parseFloat(s.canvas.style.width)]; }); ok(e[0] === false && Math.abs(e[1] - 2) < 0.02, `at rest: ${e}`); ok(!errors.length, errors[0]); await close();
   },
+  async 'menu: press, slide to an item and let go; arrows, letters, Escape; focus returns; outside press closes'() {
+    const { p, errors, close } = await page(`${CATALOG.menu.before}<glass-menu for="shape" value="flat" label="Shape">${CATALOG.menu.inner}</glass-menu><button id="other" style="position:absolute;left:600px;top:20px">x</button><script>window.log=[];document.querySelector('glass-menu').addEventListener('change',e=>log.push(e.target.value));other.onclick=()=>log.push('other')</script>`, { imports: lib });
+    await settle(p); const val = () => p.evaluate(() => document.querySelector('glass-menu').value), gone = () => until(p, () => { const m = document.querySelector('glass-menu'); return !m.shown && !m._raf && !m.box.matches(':popover-open'); }, 'menu gone');
+    await reveal(p, 'menu'); ok(await p.evaluate(() => [...document.querySelectorAll('glass-menu button')].map((b) => b.getAttribute('aria-checked')).join()) === 'true,false,false,false,false', 'tick');
+    await p.hover('glass-menu button[value=wave]'); ok(await p.evaluate(() => { const m = document.querySelector('glass-menu'), a = m.hl.getBoundingClientRect(), b = document.querySelector('glass-menu button[value=wave]').getBoundingClientRect(); return Math.abs(a.top - b.top) < 1 && Math.abs(a.height - b.height) < 1; }), 'the mark is not on its item');
+    await p.click('glass-menu button[value=wave]'); await gone(); ok(await val() === 'wave', `picked ${await val()}`); ok(await p.evaluate(() => document.querySelector('#shape').style.opacity) === '', 'button stays hidden');
+    const b = await box(p, '#shape'); await p.mouse.move(b.x + 20, b.y + 20); await p.mouse.down(); await until(p, () => document.querySelector('glass-menu').p.x > 0.99, 'opens on press'); const i = await box(p, 'glass-menu button[value=pinch]'); await p.mouse.move(i.x + 40, i.y + 20, { steps: 4 }); await p.mouse.up(); await gone(); ok(await val() === 'pinch', `slid to ${await val()}`);
+    await p.focus('#shape'); await p.keyboard.press('Enter'); await until(p, () => document.activeElement?.value === 'pinch', 'focus on the ticked item'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('b'); ok(await p.evaluate(() => document.activeElement.value) === 'bulge', 'arrow or letter'); await p.keyboard.press('Escape'); await gone(); ok(await p.evaluate(() => document.activeElement.id) === 'shape', 'focus is lost'); ok(await val() === 'pinch', 'Escape must not pick');
+    await reveal(p, 'menu'); await p.click('#other'); await gone(); ok((await p.evaluate(() => log.join())) === 'wave,pinch', 'the press that closes went through'); await p.click('#other'); ok((await p.evaluate(() => log.join())) === 'wave,pinch,other', 'the next press is swallowed'); ok(!errors.length, errors[0]); await close();
+  },
+  async 'alert: modal, harmless answer has the focus, Escape says nothing, answer arrives'() {
+    const { p, errors, close } = await page(`${CATALOG.alert.before}<glass-alert for="reset-all" heading="Sure?" message="No way back.">${CATALOG.alert.inner}</glass-alert><input id="out"><script>window.log=[];const a=document.querySelector('glass-alert');for(const t of ['change','close'])a.addEventListener(t,()=>log.push(t+':'+a.value))</script>`, { imports: lib });
+    await settle(p); await reveal(p, 'alert'); ok(await p.evaluate(() => document.activeElement.value) === 'no', 'focus'); ok(await p.evaluate(() => document.querySelector('glass-alert').box.matches(':modal')), 'not modal');
+    for (let i = 0; i < 4; i++) await p.keyboard.press('Tab'); ok(await p.evaluate(() => document.activeElement.id) !== 'out', 'focus leaves the alert');
+    await p.keyboard.press('Escape'); await until(p, () => !document.querySelector('glass-alert').box.open, 'closes'); ok(await p.evaluate(() => log.join()) === 'close:', await p.evaluate(() => log.join())); ok(await p.evaluate(() => document.activeElement.id) === 'reset-all', 'focus returns');
+    await reveal(p, 'alert'); await p.click('glass-alert button[value=yes]'); await until(p, () => !document.querySelector('glass-alert').box.open, 'closes'); ok(await p.evaluate(() => log.join()) === 'close:,change:yes,close:yes', await p.evaluate(() => log.join())); ok(!errors.length, errors[0]); await close();
+  },
+  async 'sheet: drag between heights, fling away, arrow keys, content scrolls only at full height'() {
+    const { p, errors, close } = await page(`<button id="details">open</button><glass-sheet for="details" label="S"><p>${'Words that fill a few lines. '.repeat(90)}</p></glass-sheet>`, { imports: lib });
+    await settle(p); const q = () => p.evaluate(() => { const s = document.querySelector('glass-sheet'); return [s.open, s.detent, Math.round(s.h.x), Math.round(s.H)]; }), rest = () => until(p, () => { const s = document.querySelector('glass-sheet'); return !s._raf; }, 'sheet at rest');
+    await reveal(p, 'sheet'); let [, , h, H] = await q(); ok(Math.abs(h - H / 2) < 2, `half is ${h} of ${H}`);
+    const drag = async (from, to) => { await p.mouse.move(350, from); await p.mouse.down(); await p.mouse.move(350, to, { steps: 6 }); await p.mouse.up(); await rest(); };
+    await drag(H - h + 12, 60); [, , h] = await q(); ok((await q())[1] === 1 && Math.abs(h - (H - 14)) < 2, `up: ${await q()}`);
+    await p.mouse.move(350, 250); await p.mouse.wheel(0, 200); await until(p, () => document.querySelector('glass-sheet').body.scrollTop > 50, 'content scrolls');
+    await p.evaluate(() => { const s = document.querySelector('glass-sheet'); s.body.scrollTop = 0; s.grab.focus(); }); await p.keyboard.press('ArrowDown'); await rest(); ok((await q())[1] === 0, 'arrow'); await drag(H / 2 + 12, H - 2); ok((await q())[0] === false, 'fling away'); ok(!errors.length, errors[0]); await close();
+  },
+  async 'search: pulls out, types, clears, folds; forms receive it'() {
+    const { p, errors, close } = await page('<form id="f"><glass-search name="q" id="q" label="Find"></glass-search></form><script>f.onsubmit=(e)=>{e.preventDefault();window.sent=Object.fromEntries(new FormData(f))}</script>', { imports: lib });
+    await settle(p); await p.click('#q button.b'); await p.keyboard.type('wave'); await settle(p); ok(await p.evaluate(() => q.value === 'wave' && q.p.x === 1), 'not out'); await p.keyboard.press('Enter'); ok((await p.evaluate(() => window.sent?.q)) === 'wave', 'form');
+    await p.click('#q button.x'); ok(await p.evaluate(() => q.value) === '', 'clear'); await p.keyboard.press('Escape'); await until(p, () => q.p.x === 0 && !q._raf, 'folds'); ok(await p.evaluate(() => q.root.activeElement?.className) === 'b', 'focus'); ok(!errors.length, errors[0]); await close();
+  },
   async 'rest costs nothing: no frames are drawn while idle'() {
     const { p, close } = await page(cases.map(([k, c]) => `<${CATALOG[k].tag}>${inner(k, c)}</${CATALOG[k].tag}>`).join(''), { imports: lib, init: () => { const r = requestAnimationFrame; window.frames_ = 0; window.requestAnimationFrame = (f) => { window.frames_++; return r(f); }; } });
     await settle(p); await p.waitForTimeout(300); await settle(p); const a = await p.evaluate(() => window.frames_); await p.waitForTimeout(700); ok(await p.evaluate(() => window.frames_) === a, 'still drawing at rest'); await close();
@@ -148,15 +182,15 @@ for (const [k, content] of cases) {
   tests[`copied code runs: ${name}, HTML and one file`] = async () => {
     for (const code of [html(...args), single(...args, engine)]) {
       const { p, errors, close } = await page(code); await settle(p);
-      ok(await p.evaluate((t) => !!customElements.get(t), item.tag), 'not defined'); ok(await painted(p, item.tag) > 300, 'nothing painted'); ok(!errors.length, errors[0]); await close();
+      ok(await p.evaluate((t) => !!customElements.get(t), item.tag), 'not defined'); await reveal(p, k); ok(await painted(p, item.tag) > 300, 'nothing painted'); ok(!errors.length, errors[0]); await close();
     }
   };
   tests[`copied code runs: ${name}, React`] = async () => {
     const src = react(...args), comp = /function (\w+)/.exec(src)[1];
     const out = await build({ stdin: { contents: `${src}\nimport { createRoot } from 'react-dom/client';\nwindow.got = [];\ncreateRoot(document.getElementById('app')).render(<${comp} onChange={(v) => window.got.push(v)} onPress={() => window.got.push('press')} />);`, loader: 'jsx', resolveDir: process.cwd() }, bundle: true, write: false, jsx: 'automatic', format: 'iife', define: { 'process.env.NODE_ENV': '"development"' }, alias: { 'glass-studio': './dist/glass-studio.js' } });
     const { p, errors, close } = await page('<div id="app"></div>'); await p.addScriptTag({ content: out.outputFiles[0].text }); await settle(p);
-    ok(await painted(p, item.tag) > 300, 'nothing painted'); ok(!errors.length, errors[0]);
-    if (item.event) { const b = await box(p, item.tag); await p.mouse.click(b.x + b.width * 0.85, b.y + b.height / 2); await until(p, () => window.got.length > 0, 'event reaches React'); }
+    await reveal(p, k); ok(await painted(p, item.tag) > 300, 'nothing painted'); ok(!errors.length, errors[0]);
+    if (item.event) { if (opener(k)) await p.click(`${item.tag} > button:nth-of-type(2)`); else if (k === 'search') { await p.click('glass-search button.b'); await p.keyboard.type('wa'); } else { const b = await box(p, item.tag); await p.mouse.click(b.x + b.width * 0.85, b.y + b.height / 2); } await until(p, () => window.got.length > 0, 'event reaches React'); }
     await close();
   };
 }
@@ -168,10 +202,10 @@ Object.assign(tests, {
     await p.click('#format button[value=single]', { force: true }).catch(() => {}); await p.evaluate(() => { const f = document.querySelector('#format'); f.value = 'single'; f.emit('change'); });
     await p.click('#copy'); await until(p, async () => (await navigator.clipboard.readText()).length > 40000, 'one file with the engine copied');
     await p.click('#reset'); await until(p, () => !document.querySelector('pre').textContent.includes('refraction'), 'reset');
-    for (const k of Object.keys(CATALOG)) { await p.evaluate((v) => { const t = document.querySelector('.dock glass-tabbar'); t.value = v; t.emit('change'); }, k); await until(p, (t) => document.querySelector('h2').textContent === t, k, CATALOG[k].title); }
+    for (const k of Object.keys(CATALOG)) { await p.evaluate((v) => { const t = document.querySelector('#everything'); t.value = v; t.emit('change'); }, k); await until(p, (t) => document.querySelector('h2').textContent === t, k, CATALOG[k].title); }
     const behind = () => p.evaluate(() => [document.querySelector('#behind glass-segmented').value, document.querySelector('.stage').dataset.view].join());
     ok(await behind() === 'dots,dots', `starts with ${await behind()}`);
-    await p.evaluate(() => { const t = document.querySelector('.dock glass-tabbar'); t.value = 'switch'; t.emit('change'); }); await until(p, () => document.querySelector('.demo:last-child glass-switch'), 'switch on stage');
+    await p.evaluate(() => { const t = document.querySelector('#everything'); t.value = 'switch'; t.emit('change'); }); await until(p, () => document.querySelector('.demo:last-child glass-switch'), 'switch on stage');
     await p.evaluate(() => document.querySelector('.demo:last-child glass-switch')._toggle(true)); ok(await behind() === 'grid,grid', `switch gives ${await behind()}`);
     ok(!errors.length, errors[0]); await c.close();
   },
@@ -182,9 +216,9 @@ Object.assign(tests, {
     await Promise.all([[3404, 1300], [1280, 800], [390, 844]].map(async ([width, height]) => {
       const c = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' }), p = await c.newPage(); await p.goto(`${site.url}/`); await settle(p);
       for (const [k, content] of cases) {
-        await p.evaluate(([k, content]) => { const t = document.querySelector('.dock glass-tabbar'); t.value = k; t.emit('change'); if (content) { const s = document.querySelector('#options glass-segmented'); s.value = content; s.emit('change'); } }, [k, content]);
+        await p.evaluate(([k, content]) => { const t = document.querySelector('#everything'); t.value = k; t.emit('change'); if (content) { const s = document.querySelector('#options glass-segmented'); s.value = content; s.emit('change'); } }, [k, content]);
         await until(p, () => document.querySelectorAll('.demo').length === 1, 'one control on stage'); await settle(p);
-        const o = await p.evaluate(() => { const m = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }, e = document.querySelector('.demo').lastElementChild; return [m(e) - m(document.querySelector('.dock glass-tabbar')), e.getBoundingClientRect().width - document.querySelector('.spot').getBoundingClientRect().width]; });
+        const o = await p.evaluate(() => { const m = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }, l = document.querySelector('.demo').lastElementChild, e = l.offsetWidth ? l : l.previousElementSibling; return [m(e) - m(document.querySelector('.dock')), e.getBoundingClientRect().width - document.querySelector('.spot').getBoundingClientRect().width]; });
         ok(Math.abs(o[0]) <= 1 && o[1] <= 1, `${width}px ${k} ${content || ''}: off by ${o[0]}, wider by ${o[1]}`);
       }
       await c.close();

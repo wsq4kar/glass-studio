@@ -1,8 +1,8 @@
 import '../dist/glass-studio.js';
 import { Spring, reduceMotion } from '../src/engine/motion.js';
-import { CATALOG } from './catalog.js';
+import { CATALOG, GROUPS } from './catalog.js';
 import { icon, solid } from './icons.js';
-import { SHAPES, Scene } from './scene.js';
+import { Scene } from './scene.js';
 import { html, paint, react, single } from './snippet.js';
 
 const $ = (s, el = document) => el.querySelector(s), root = document.documentElement, calm = () => reduceMotion.matches;
@@ -25,7 +25,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---- state ---------------------------------------------------------------------------------------------
 const scene = new Scene($('#scene'));
 scene.origin = () => { const r = $('.mount').getBoundingClientRect(), s = $('.stage').getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height / 2]; };
-const keys = Object.keys(CATALOG);
+const keys = Object.values(GROUPS).flat();
 const fresh = (k) => ({ vals: {}, opts: k === 'panel' ? { content: 'search' } : {}, tint: '' });
 const state = Object.fromEntries(keys.map((k) => [k, fresh(k)]));
 let current = 'slider', view = 'dots', hold = false, format = 'html', el = null, touched = false, lastAttrs = '', engine = '';
@@ -58,24 +58,28 @@ function attrList(k) {
   return list;
 }
 const inner = (k) => (k === 'panel' ? CATALOG.panel.contents[state.panel.opts.content] : CATALOG[k].inner || '');
-const css = (k) => (k === 'panel' ? CATALOG.panel.css[state.panel.opts.content] : '');
+const css = (k) => (k === 'panel' ? CATALOG.panel.css[state.panel.opts.content] : CATALOG[k].css || '');
+/** What keeps a control in its active state: most look pressed, menus and alerts stay open. */
+const holder = (k = current) => (CATALOG[k].press === 'open' ? 'open' : 'pressed');
 
 // ---- stage ---------------------------------------------------------------------------------------------
 const styleTag = document.head.appendChild(document.createElement('style'));
 function build(k) {
   const item = CATALOG[k], box = document.createElement('div');
-  box.className = 'demo';
+  box.className = `demo${item.frame ? ' screen' : ''}`;
   const cap = item.caption ? `<div class="caption${item.readout ? '' : ' mid'}" ${item.readout ? 'style="width:100%"' : ''}><span>${item.caption}</span>${item.readout ? '<span class="now"></span>' : ''}</div>` : '';
-  box.innerHTML = `${cap}<${item.tag}></${item.tag}>`;
+  box.innerHTML = `${cap}${item.before || ''}<${item.tag}></${item.tag}>`;
   const e = box.lastElementChild;
-  for (const [n, v] of attrList(k)) e.setAttribute(n, v);
+  for (const [n, v] of [...attrList(k), ...Object.entries(item.local || {})]) e.setAttribute(n, v);
   e.innerHTML = inner(k); styleTag.textContent = css(k);
   if (k === 'panel') { e.classList.toggle('fit', state.panel.opts.content === 'toolbar'); wirePanel(e); }
-  if (k === 'tabs') e.setAttribute('value', scene.shape);
+  if (k === 'tabs' || k === 'menu') e.setAttribute('value', scene.shape);
+  if (k === 'sheet') wireSheet(e);
   if (k === 'segments') e.setAttribute('value', scene.to.angle);
   if (k === 'switch') e.checked = view === 'grid';
   if (k === 'slider') e.setAttribute('value', Math.round(scene.spacingOf(scene.to.cell)));
-  if (view !== 'type') e.setAttribute('backdrop', '#scene');
+  if (view !== 'type') for (const n of box.querySelectorAll(':scope > :not(.caption)')) n.setAttribute('backdrop', '#scene');
+  e.addEventListener('close', () => { if (hold && holder(k) === 'open') { hold = false; $('#hold glass-switch').checked = false; } });
   if (item.event) e.addEventListener(item.event, () => { item.act(e, scene, setView); now(e); });
   e.addEventListener('pointerdown', () => { touched = true; }, { once: true });
   now(e);
@@ -83,12 +87,13 @@ function build(k) {
   function now(x) { const n = box.querySelector('.now'); if (n) n.textContent = item.readout(x); }
 }
 function wirePanel(e) {
-  e.querySelector('input')?.addEventListener('input', (ev) => { const t = ev.target.value.trim().toLowerCase(), f = SHAPES.find((p) => t && p.startsWith(t)); if (f || !t) scene.form(f || 'flat'); });
+  e.querySelector('input')?.addEventListener('input', (ev) => scene.find(ev.target.value));
   const [a, b, c] = e.querySelectorAll('.tools button');
   a?.addEventListener('click', () => scene.set({ cell: Math.min(110, scene.to.cell * 1.3) }));
   b?.addEventListener('click', () => scene.set({ cell: Math.max(scene.tight, scene.to.cell / 1.3) }));
   c?.addEventListener('click', () => scene.set({ cell: 48 }));
 }
+function wireSheet(e) { const s = e.querySelector('glass-slider'); s.setAttribute('value', Math.round(scene.spacingOf(scene.to.cell))); s.addEventListener('input', () => scene.set({ cell: scene.spacing(s.value) })); }
 let swapping = 0;
 async function show(k, dir = 0) {
   const spot = $('.spot'), old = [...spot.children], turn = ++swapping, d = dir * 90;
@@ -97,12 +102,13 @@ async function show(k, dir = 0) {
   for (const o of old) { o.inert = true; o.style.position = 'absolute'; o.style.width = '100%'; play(o, [{ opacity: 1 }, { opacity: 0, transform: `translateX(${-d}px) scale(.9)` }], { duration: 230, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).finished.then(() => o.remove()); }
   const box = build(k); el = box.lastElementChild;
   spot.style.setProperty('--scale', CATALOG[k].scale || 1.4);
-  if (k !== 'panel' && (hold || !calm())) el.setAttribute('pressed', '');          // arrives as glass, then settles
+  if (holder() === 'pressed' ? CATALOG[k].press && (hold || !calm()) : false) el.setAttribute('pressed', '');          // arrives as glass, then settles
   spot.append(box);
   if (old.length || dir) play(box, [{ opacity: 0, transform: `translateX(${d}px) scale(.86)` }, { opacity: 1, offset: 0.35 }, { opacity: 1, transform: 'none' }], { duration: soft.duration, easing: soft.easing, delay: 70, fill: 'backwards' });
   scene.follow(1100); settings(); code();
   await wait(620);
-  if (turn === swapping && !hold) el.removeAttribute('pressed');
+  if (k === 'search' && turn === swapping && !calm()) { const e = el; e.expand({ focus: false }); setTimeout(() => { if (!e.value && !e.root.activeElement) e.collapse(); }, 1500); }        // shows what it does
+  if (turn === swapping) el.toggleAttribute(holder(), !!CATALOG[k].press && hold);
 }
 
 // ---- inspector ----------------------------------------------------------------------------------------
@@ -115,20 +121,20 @@ function viewRows() {
   const a = row('Behind it', seg('Behind it', [['dots', 'Dots'], ['grid', 'Grid'], ['plain', 'Plain'], ['type', 'Text']], view), 'wide'), c = row('Keep it pressed', '<glass-switch label="Keep it pressed"></glass-switch>');
   a.id = 'behind';
   a.lastElementChild.addEventListener('change', (e) => { setView(e.target.value); if (current === 'switch') el.checked = view === 'grid'; });
-  c.lastElementChild.addEventListener('change', (e) => { hold = e.target.checked; el.toggleAttribute('pressed', hold); });
+  c.lastElementChild.addEventListener('change', (e) => { hold = e.target.checked; el.toggleAttribute(holder(), hold); });
   c.id = 'hold'; box.append(a, c);
 }
 function setView(v) { view = v; const s = $('#behind glass-segmented'); if (s.value !== v) s.value = v; applyView(); code(); }
 function applyView() {
   $('.stage').dataset.view = view; scene.show(view);
   // the text view shows what the glass does over a page it cannot read; there is no picture to point at
-  if (view === 'type') el?.removeAttribute('backdrop'); else el?.setAttribute('backdrop', '#scene');
+  for (const n of document.querySelectorAll('.demo:last-child > :not(.caption)')) if (view === 'type') n.removeAttribute('backdrop'); else n.setAttribute('backdrop', '#scene');
   scene.wake(); writeHash();
 }
 function settings() {
   const item = CATALOG[current], s = state[current], h = $('h2');
   if (h.textContent !== item.title) { h.textContent = item.title; play(h, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: firm.duration, easing: firm.easing }); }
-  $('#hold').hidden = !item.press;
+  $('#hold').hidden = !item.press; $('#hold .name').textContent = item.press === 'open' ? 'Keep it open' : 'Keep it pressed';
   const opts = $('#options'), params = $('#params');
   opts.replaceChildren(); params.replaceChildren();
   if (item.tint != null) {
@@ -167,7 +173,7 @@ function settings() {
 }
 /** While a setting moves, hold the control pressed for a moment: most settings only show in the lens. */
 let peekT = 0;
-function peek() { if (hold || !CATALOG[current].press) return; el.setAttribute('pressed', ''); clearTimeout(peekT); const e = el; peekT = setTimeout(() => { if (!hold) e.removeAttribute('pressed'); }, 1100); }
+function peek() { if (hold || !CATALOG[current].press) return; el.setAttribute(holder(), ''); clearTimeout(peekT); const e = el, a = holder(); peekT = setTimeout(() => { if (!hold) e.removeAttribute(a); }, 1100); }
 function resetState() { const s = state[current]; $('#reset').hidden = !Object.keys(s.vals).length && !s.tint && !Object.keys(s.opts).some((k) => k !== 'content'); }
 function changed(name) { resetState(); code(name); }
 
@@ -175,7 +181,7 @@ function changed(name) { resetState(); code(name); }
 const hint = { picture: 'With a picture, canvas or video behind the control add <code>backdrop="#its-id"</code>: the glass then bends it in every browser.', other: 'Works on any page. Chromium also bends the page behind panels and bars; Safari and Firefox blur it.' };
 function code(name) {
   const item = CATALOG[current], args = [item, attrList(current), inner(current), css(current)];
-  const text = format === 'react' ? react(...args) : format === 'single' ? single(...args, '  /* The whole engine, 58 KB, goes here when you copy. No network needed */\n') : html(...args);
+  const text = format === 'react' ? react(...args) : format === 'single' ? single(...args, '  /* The whole engine, 86 KB, goes here when you copy. No network needed */\n') : html(...args);
   lastAttrs = text;
   // typesetting the code is not worth a frame of the animation: a few times a second is enough
   if (name) lit.add(name);
@@ -218,7 +224,7 @@ function drawer(open) {
 // ---- theme --------------------------------------------------------------------------------------------
 const PAPER = { light: '#f4faff', dark: '#0c1826' }, themeButton = $('#theme');
 /** Everything on canvas in one go, without waiting for the next frame: the transition needs a finished picture. */
-function paintNow() { scene.draw(); for (const e of document.querySelectorAll('glass-slider,glass-switch,glass-segmented,glass-tabbar,glass-button,glass-panel')) if (e.offsetWidth) { e.page.changed(); e.paint(); } }
+function paintNow() { scene.draw(); for (const e of document.querySelectorAll('glass-slider,glass-switch,glass-segmented,glass-tabbar,glass-button,glass-panel,glass-sheet,glass-search')) if (e.offsetWidth) { e.page.changed(); e.paint(); } }
 function themeLook() {
   const dark = root.dataset.theme === 'dark';
   $('meta[name="theme-color"]').content = PAPER[root.dataset.theme];
@@ -239,8 +245,14 @@ themeButton.addEventListener('click', () => setTheme(root.dataset.theme === 'dar
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { let own = null; try { own = localStorage.getItem('glass-theme'); } catch { /* same */ } if (!own) setTheme(e.matches ? 'dark' : 'light', false); });
 
 // ---- start --------------------------------------------------------------------------------------------
-$('.dock').innerHTML = `<glass-tabbar label="Control" value="${current}" backdrop="#scene">${keys.map((k) => `<button value="${k}">${solid(CATALOG[k].icon)}${CATALOG[k].title}</button>`).join('')}</glass-tabbar>`;
-$('.dock glass-tabbar').addEventListener('change', (e) => { const a = keys.indexOf(current), b = keys.indexOf(e.target.value); show(e.target.value, Math.sign(b - a)); });
+const groupOf = (k) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(k)), entry = (k) => `<button value="${k}">${solid(CATALOG[k].icon)}${CATALOG[k].title}</button>`;
+$('.dock').innerHTML = `<glass-tabbar label="Element" value="${current}" backdrop="#scene"></glass-tabbar><glass-button id="all" label="All elements" backdrop="#scene">${solid('all')}</glass-button>
+  <glass-menu id="everything" for="all" label="All elements" value="${current}" backdrop="#scene">${Object.entries(GROUPS).map(([g, l]) => `<small>${g}</small>${l.map(entry).join('')}`).join('<hr>')}</glass-menu>`;
+const dock = $('.dock glass-tabbar'), everything = $('#everything');
+function fill(k) { const g = groupOf(k); if (dock.dataset.group !== g) { const again = !!dock.dataset.group; dock.dataset.group = g; dock.innerHTML = GROUPS[g].map(entry).join(''); if (again) play(dock, [{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: soft.duration, easing: soft.easing }); } dock.value = k; everything.value = k; }
+function go(k) { const a = keys.indexOf(current), b = keys.indexOf(k); if (a === b) return; fill(k); show(k, Math.sign(b - a)); }
+fill(current);
+dock.addEventListener('change', () => go(dock.value)); everything.addEventListener('change', () => go(everything.value));
 $('#reset').innerHTML = `${icon('rotate-ccw')}Reset`; $('#close').innerHTML = icon('x');
 $('#reset').addEventListener('click', () => { const c = state[current].opts.content; state[current] = fresh(current); if (c) state[current].opts.content = c; show(current); });
 $('#get').addEventListener('click', () => drawer(!root.classList.contains('open')));

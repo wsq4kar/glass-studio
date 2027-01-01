@@ -24,13 +24,17 @@ const q = (a, u) => { a = [...a].sort((x, y) => x - y); return +(a[Math.floor((a
 const c = document.createElement('canvas').getContext('webgl2'), x = c?.getExtension('WEBGL_debug_renderer_info'); out.gpu = c ? c.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : c.RENDERER) : 'no webgl'; c?.getExtension('WEBGL_lose_context')?.loseContext();
 const run = async (name, each) => { const iv = []; let last = 0; meter.js = meter.px = 0; await new Promise((done) => { const t0 = performance.now(), f = (t) => { const n = performance.now(); if (last) iv.push(n - last); last = n; each(n - t0); n - t0 < MS ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); }); out[name] = q(iv, .5) + ' / ' + q(iv, .95) + ' [' + (meter.js / iv.length).toFixed(1) + '] {' + (meter.px / 1e6 / iv.length).toFixed(2) + '}'; };
 const drag = async (name, el) => { el.setPointerCapture = () => {}; const r = el.getBoundingClientRect(), y = r.top + r.height / 2, fire = (type, x) => el.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true, clientX: x, clientY: y, pointerType: 'touch', isPrimary: true })); fire('pointerdown', r.left + r.width / 2); await run(name, (s) => fire('pointermove', r.left + r.width * (.5 + .42 * Math.sin(s / 200)))); fire('pointerup', r.left + r.width / 2); await wait(700); };
-const go = async (v) => { const t = $('.dock glass-tabbar'); t.value = v; t.emit('change'); await wait(1300); };
+const go = async (v) => { const t = $('#everything') || $('.dock glass-tabbar'); t.value = v; t.emit('change'); await wait(1300); };
 await wait(5200);
 await drag('slider', $('.demo:last-child').lastElementChild);
 await drag('setting', $('#params glass-slider'));
 await go('tabs'); await drag('tabs', $('.demo:last-child').lastElementChild);
 await go('button'); await run('mouse', (s) => $('.stage').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: innerWidth * (.5 + .4 * Math.sin(s / 240)), clientY: 300 }))); await wait(900);
 $('.stage').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 80, clientY: 130 })); await run('wave', () => {}); await wait(1300);
+if ($('#everything')) {
+  const m = $('#everything'); await run('menu', (s) => { if (s < 350) m.show(); else m.close(); }); await wait(600);
+  await go('sheet'); const e = $('.demo:last-child').lastElementChild, H = e.H; await run('sheet', (s) => { e.at = H * (.6 + .3 * Math.sin(s / 160)); e._next(); }); e.at = null; e._next(); await wait(700);
+}
 if (document.documentElement.scrollHeight > innerHeight + 100) { await run('scroll', (s) => scrollTo(0, 250 + 240 * Math.sin(s / 200))); }
 await fetch('/report', { method: 'POST', body: JSON.stringify(out) });
 </script>`;

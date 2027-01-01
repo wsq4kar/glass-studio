@@ -46,6 +46,22 @@
     <td><b>Button</b><br>Grows under the finger and leans after it.</td>
     <td><b>Panel</b><br>A sheet of glass for a search field, tools or a card.</td>
   </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/menu-dark.webp"><img src="docs/menu-light.webp" alt="Menu: the button melts and flows into a list"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/alert-dark.webp"><img src="docs/alert-light.webp" alt="Alert: a question grows out of its button"></picture></td>
+  </tr>
+  <tr>
+    <td><b>Menu</b><br>The button itself flows into a list. Press, slide, let go.</td>
+    <td><b>Alert</b><br>A question that grows out of the button that asks it.</td>
+  </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/sheet-dark.webp"><img src="docs/sheet-light.webp" alt="Sheet: floats at half height and grows to the edges when pulled up"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/search-dark.webp"><img src="docs/search-light.webp" alt="Search: a round button pulls out into a field"></picture></td>
+  </tr>
+  <tr>
+    <td><b>Sheet</b><br>Floats at half height, grows to the edges and turns milky on the way up.</td>
+    <td><b>Search</b><br>A round button that pulls out into a field.</td>
+  </tr>
 </table>
 
 Every picture here is rendered by the engine itself.
@@ -55,12 +71,12 @@ Every picture here is rendered by the engine itself.
 Two lines are enough:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.3.0/dist/glass-studio.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.4.0/dist/glass-studio.js"></script>
 
 <glass-slider min="0" max="100" value="50" label="Volume"></glass-slider>
 ```
 
-One file, 22 KB gzipped, no dependencies. In the [studio](https://wsq4kar.github.io/glass-studio/), press **Get the code** and take the control with your settings as
+One file, 30 KB gzipped, no dependencies. In the [studio](https://wsq4kar.github.io/glass-studio/), press **Get the code** and take the control with your settings as
 
 - **HTML** with a CDN link,
 - a **React** component,
@@ -78,6 +94,10 @@ With a bundler: `npm install github:wsq4kar/glass-studio`, then `import 'glass-s
 | `<glass-switch>` | `checked`, `change` | |
 | `<glass-button>` | `click` | `type="submit"` |
 | `<glass-panel>` | | `radius`; any content inside |
+| `<glass-menu>` | `value`, `change` / `close` | `for`: id of the button it grows out of; children are `<button value="…">`, `<hr>` and `<small>`; with a `value` the current item gets a tick; `data-role="destructive"` is red |
+| `<glass-alert>` | `value`, `change` / `close` | `for`, `heading`, `message`; children are `<button value="…">`, with `data-role="destructive"` or `"primary"`; from code: `alert.show(button)` or `alert.show()` for the middle of the screen |
+| `<glass-sheet>` | `open`, `detent`, `change` / `close` | `for`; `detents="50% 100%"`: heights it rests at; `persistent`: cannot be flung away; `inline`: stays inside its parent |
+| `<glass-search>` | `value`, `input` / `change` | `placeholder`, `label`, `side="start"`, `open` |
 
 They work in forms, answer the keyboard and tell screen readers their role and value.
 
@@ -123,6 +143,8 @@ The slider follows the native one in Apple's WWDC25 session [Build a UIKit app w
 
 The tab bar follows the same session (2:20) and an iOS 27 capture: the height of the bar, a mark wider than its item, a lens 1.28 times as high that shows the bar at 0.87 of its size, and a stretch of up to 28 % on the way.
 
+Menu and alert follow the session frame by frame (13:32 and 14:33): the label of the button is gone after 0.05 s, the content stands after 0.3 s, and the way back takes 0.2 s. The sheet (14:20) floats 8 pt from the edges and closes that gap on the way up; the search button (16:17) needs 0.25 s to become a field.
+
 Apple publishes no parameters, so the optics and springs are fitted, not copied. Expect it to be very close, not identical to the pixel. How far a flicked thumb glides is our own guess.
 
 ## Browsers
@@ -153,7 +175,7 @@ npm run bench -- firefox   # what a frame costs; see scripts/bench.mjs for the o
 | Folder | What is inside |
 |---|---|
 | `src/engine` | the shader, the shared renderer, the backdrop, the animation loop, springs |
-| `src/elements` | the six controls |
+| `src/elements` | the ten elements |
 | `studio` | the page: scene, settings, code generator |
 | `scripts` | build, and cameras that film a drag frame by frame: `filmstrip.mjs`, `tabstrip.mjs`, `readme.mjs` |
 
