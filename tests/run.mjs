@@ -1,4 +1,4 @@
-// npm test. CHROME_PATH picks a browser; without it Playwright's own Chromium is used.
+// npm test. CHROME_PATH picks a browser, CHROME_ARGS its flags (for example the ones that turn the GPU on); without it Playwright's own Chromium is used.
 import { chromium } from 'playwright';
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +8,9 @@ import { CATALOG } from '../studio/catalog.js';
 import { CDN, html, react, single } from '../studio/snippet.js';
 
 const site = await serve(), engine = await readFile('dist/glass-studio.js', 'utf8');
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// Drawing in software keeps several cores busy per page: fewer workers then. With a GPU (CHROME_ARGS) all of this takes seconds
+const args = (process.env.CHROME_ARGS || '--use-angle=swiftshader --enable-unsafe-swiftshader').split(' '), workers = process.env.CHROME_ARGS ? 6 : Math.min(3, Math.max(2, availableParallelism() - 1));
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args });
 const ok = (v, what) => { if (!v) throw new Error(what); };
 async function page(body, { ctx = {}, init, imports = '' } = {}) {
   const c = await browser.newContext({ viewport: { width: 700, height: 420 }, deviceScaleFactor: 2, ...ctx }), p = await c.newPage(), errors = [];
@@ -134,6 +136,12 @@ const tests = {
     await p.focus('#shape'); await p.keyboard.press('Enter'); await until(p, () => document.activeElement?.value === 'pinch', 'focus on the ticked item'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('b'); ok(await p.evaluate(() => document.activeElement.value) === 'bulge', 'arrow or letter'); await p.keyboard.press('Escape'); await gone(); ok(await p.evaluate(() => document.activeElement.id) === 'shape', 'focus is lost'); ok(await val() === 'pinch', 'Escape must not pick');
     await reveal(p, 'menu'); await p.click('#other'); await gone(); ok((await p.evaluate(() => log.join())) === 'wave,pinch', 'the press that closes went through'); await p.click('#other'); ok((await p.evaluate(() => log.join())) === 'wave,pinch,other', 'the next press is swallowed'); ok(!errors.length, errors[0]); await close();
   },
+  async 'touch: a tap opens the menu and leaves it open, a second tap picks; alert, search and sheet answer taps'() {
+    const C = CATALOG, { p, errors, close } = await page(`<div style="height:230px"></div>${C.menu.before}<glass-menu for="shape" value="flat">${C.menu.inner}</glass-menu> ${C.alert.before}<glass-alert for="reset-all" heading="Sure?">${C.alert.inner}</glass-alert><glass-search id="q" side="start"></glass-search><button id="details">s</button><glass-sheet for="details"><p>Words</p></glass-sheet>`, { imports: lib, ctx: { hasTouch: true, isMobile: true, viewport: { width: 390, height: 560 } } });
+    await settle(p); await p.tap('#shape'); await until(p, () => document.querySelector('glass-menu').p.x > 0.99, 'menu opens'); await p.waitForTimeout(350); ok(await p.evaluate(() => document.querySelector('glass-menu').shown), 'the tap that opens the menu closes it'); await p.tap('glass-menu button[value=bulge]'); await until(p, () => !document.querySelector('glass-menu')._raf && !document.querySelector('glass-menu').shown, 'menu closes'); ok(await p.evaluate(() => document.querySelector('glass-menu').value) === 'bulge', 'second tap picks');
+    await p.tap('#reset-all'); await until(p, () => document.querySelector('glass-alert').p.x > 0.99, 'alert opens'); await p.waitForTimeout(250); ok(await p.evaluate(() => document.querySelector('glass-alert').shown), 'alert closes at once'); await p.tap('glass-alert button[value=yes]'); await until(p, () => !document.querySelector('glass-alert').box.open, 'alert closes'); ok(await p.evaluate(() => document.querySelector('glass-alert').value) === 'yes', 'answer');
+    await p.tap('#q button.b'); await until(p, () => q.p.x === 1, 'search opens'); await p.tap('#details'); await until(p, () => { const s = document.querySelector('glass-sheet'); return s.open && !s._raf; }, 'sheet opens'); ok(!errors.length, errors[0]); await close();
+  },
   async 'alert: modal, harmless answer has the focus, Escape says nothing, answer arrives'() {
     const { p, errors, close } = await page(`${CATALOG.alert.before}<glass-alert for="reset-all" heading="Sure?" message="No way back.">${CATALOG.alert.inner}</glass-alert><input id="out"><script>window.log=[];const a=document.querySelector('glass-alert');for(const t of ['change','close'])a.addEventListener(t,()=>log.push(t+':'+a.value))</script>`, { imports: lib });
     await settle(p); await reveal(p, 'alert'); ok(await p.evaluate(() => document.activeElement.value) === 'no', 'focus'); ok(await p.evaluate(() => document.querySelector('glass-alert').box.matches(':modal')), 'not modal');
@@ -211,20 +219,17 @@ Object.assign(tests, {
   },
 });
 
-Object.assign(tests, {
-  async 'studio: every control sits exactly on the centre line of the bar, on wide, normal and phone screens'() {
-    await Promise.all([[3404, 1300], [1280, 800], [390, 844]].map(async ([width, height]) => {
-      const c = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' }), p = await c.newPage(); await p.goto(`${site.url}/`); await settle(p);
-      for (const [k, content] of cases) {
-        await p.evaluate(([k, content]) => { const t = document.querySelector('#everything'); t.value = k; t.emit('change'); if (content) { const s = document.querySelector('#options glass-segmented'); s.value = content; s.emit('change'); } }, [k, content]);
-        await until(p, () => document.querySelectorAll('.demo').length === 1, 'one control on stage'); await settle(p);
-        const o = await p.evaluate(() => { const m = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }, l = document.querySelector('.demo').lastElementChild, e = l.offsetWidth ? l : l.previousElementSibling; return [m(e) - m(document.querySelector('.dock')), e.getBoundingClientRect().width - document.querySelector('.spot').getBoundingClientRect().width]; });
-        ok(Math.abs(o[0]) <= 1 && o[1] <= 1, `${width}px ${k} ${content || ''}: off by ${o[0]}, wider by ${o[1]}`);
-      }
-      await c.close();
-    }));
-  },
-});
+// one test per screen: together they ask too much of a machine without a GPU
+for (const [width, height] of [[3404, 760], [1280, 800], [390, 844]]) tests[`studio: every control sits exactly on the centre line of the bar, ${width} px wide`] = async () => {
+    const c = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' }), p = await c.newPage(); await p.goto(`${site.url}/`); await settle(p);
+    for (const [k, content] of cases) {
+      await p.evaluate(([k, content]) => { const t = document.querySelector('#everything'); t.value = k; t.emit('change'); if (content) { const s = document.querySelector('#options glass-segmented'); s.value = content; s.emit('change'); } }, [k, content]);
+      await until(p, () => document.querySelectorAll('.demo').length === 1, 'one control on stage'); await settle(p);
+      const o = await p.evaluate(() => { const m = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }, l = document.querySelector('.demo').lastElementChild, e = l.offsetWidth ? l : l.previousElementSibling; return [m(e) - m(document.querySelector('.dock')), e.getBoundingClientRect().width - document.querySelector('.spot').getBoundingClientRect().width]; });
+      ok(Math.abs(o[0]) <= 1 && o[1] <= 1, `${width}px ${k} ${content || ''}: off by ${o[0]}, wider by ${o[1]}`);
+    }
+    await c.close();
+};
 
 Object.assign(tests, {
   async 'studio: dark theme follows the system, its button switches it, the choice survives a reload'() {
@@ -241,5 +246,5 @@ Object.assign(tests, {
 
 const only = process.argv[2], list = Object.entries(tests).filter(([n]) => !only || n.includes(only)); let bad = 0;
 const next = async () => { for (let t; (t = list.shift());) { const [n, f] = t, a = Date.now(); try { await f(); console.log(`ok    ${n} (${Date.now() - a} ms)`); } catch (e) { bad++; console.log(`FAIL  ${n}\n      ${e.message.split('\n')[0]}`); } } };
-await Promise.all(Array.from({ length: Math.min(6, Math.max(2, availableParallelism() - 1)) }, next));
+await Promise.all(Array.from({ length: workers }, next));
 await browser.close(); site.close(); console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

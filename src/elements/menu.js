@@ -20,9 +20,9 @@ export class GlassMenu extends GlassPop {
     this.root.querySelector('slot').addEventListener('slotchange', () => { this._sync(); if (this.shown) this._arrange(); });
     this.addEventListener('pointermove', (e) => { if (this.shown) this._mark(this._under(e)); });
     this.addEventListener('pointerleave', () => this._mark(null));
-    this.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && this.shown) this._choose(b); });
+    this.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && this.shown && !this._opening()) this._choose(b); });
     // the finger that opened the menu may slide on to an item and let go there
-    this._slide = (e) => { if (this.pointer !== e.pointerId || !this.shown) return; const b = this._under(e); if (e.type === 'pointermove') { if (Math.hypot(e.clientX - this.from[0], e.clientY - this.from[1]) > 10) this.slid = true; if (this.slid) this._mark(b); } else { this.pointer = null; if (this.slid && b && e.type === 'pointerup') this._choose(b); } };
+    this._slide = (e) => { if (this.pointer !== e.pointerId || !this.shown) return; const b = this._under(e); if (e.type === 'pointermove') { if (Math.hypot(e.clientX - this.from[0], e.clientY - this.from[1]) > 10) this.slid = true; if (this.slid) this._mark(b); } else { this.pointer = null; this.upAt = performance.now(); if (this.slid && b && e.type === 'pointerup') this._choose(b); } };
     this.c.addEventListener('keydown', (e) => this._key(e));
   }
   connectedCallback() { super.connectedCallback(); for (const t of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(t, this._slide); this._sync(); }
@@ -32,6 +32,8 @@ export class GlassMenu extends GlassPop {
     const was = this.shown; super._fromSource(e);
     if (!was && this.shown && e.type === 'pointerdown') { this.pointer = e.pointerId; this.from = [e.clientX, e.clientY]; this.slid = false; if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId); }
   }
+  /** The tap that opened the menu ends with a click, and on a touch screen that click lands on the item now under the finger. */
+  _opening() { return this.pointer != null || performance.now() - (this.upAt ?? -1e9) < 120; }
   get items() { return [...this.children].filter((n) => n.tagName === 'BUTTON' && !n.disabled); }
   /** With a `value` attribute the menu is a choice and ticks the current item. */
   get value() { return this.getAttribute('value') ?? this._value ?? ''; }

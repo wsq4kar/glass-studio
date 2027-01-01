@@ -1,4 +1,4 @@
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.1';
 export const CDN = `https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@${VERSION}/dist/glass-studio.js`;
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');

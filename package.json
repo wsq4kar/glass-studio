@@ -1,6 +1,6 @@
 {
   "name": "glass-studio",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Liquid Glass controls for the web: tune them in the studio, copy the code, paste it into your project.",
   "license": "MIT",
   "type": "module",

@@ -54,7 +54,7 @@ export class GlassPop extends GlassPanel {
   /** The element named in `for`: pressing it opens the surface. */
   _trigger() {
     const id = this.getAttribute('for'), el = id ? this.getRootNode().getElementById?.(id) : null;
-    if (el && el.getAttribute('aria-haspopup') == null) { el.setAttribute('aria-haspopup', this.constructor.menu ? 'menu' : 'dialog'); el.setAttribute('aria-expanded', 'false'); }
+    if (el && el.getAttribute('aria-haspopup') == null) { el.setAttribute('aria-haspopup', this.constructor.menu ? 'menu' : 'dialog'); el.setAttribute('aria-expanded', 'false'); if (this.constructor.menu) el.style.touchAction = 'none'; }      // a slide picks an item, it must not scroll the page
     return el;
   }
   _fromSource(e) {
