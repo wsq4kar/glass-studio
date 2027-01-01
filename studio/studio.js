@@ -1,7 +1,7 @@
 import '../dist/glass-studio.js';
 import { Spring, reduceMotion } from '../src/engine/motion.js';
 import { CATALOG, GROUPS } from './catalog.js';
-import { icon, solid } from './icons.js';
+import { icon, solid, thin } from './icons.js';
 import { Scene } from './scene.js';
 import { html, paint, react, single } from './snippet.js';
 
@@ -181,7 +181,7 @@ function changed(name) { resetState(); code(name); }
 const hint = { picture: 'With a picture, canvas or video behind the control add <code>backdrop="#its-id"</code>: the glass then bends it in every browser.', other: 'Works on any page. Chromium also bends the page behind panels and bars; Safari and Firefox blur it.' };
 function code(name) {
   const item = CATALOG[current], args = [item, attrList(current), inner(current), css(current)];
-  const text = format === 'react' ? react(...args) : format === 'single' ? single(...args, '  /* The whole engine, 86 KB, goes here when you copy. No network needed */\n') : html(...args);
+  const text = format === 'react' ? react(...args) : format === 'single' ? single(...args, '  /* The whole engine, 92 KB, goes here when you copy. No network needed */\n') : html(...args);
   lastAttrs = text;
   // typesetting the code is not worth a frame of the animation: a few times a second is enough
   if (name) lit.add(name);
@@ -245,11 +245,11 @@ themeButton.addEventListener('click', () => setTheme(root.dataset.theme === 'dar
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { let own = null; try { own = localStorage.getItem('glass-theme'); } catch { /* same */ } if (!own) setTheme(e.matches ? 'dark' : 'light', false); });
 
 // ---- start --------------------------------------------------------------------------------------------
-const groupOf = (k) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(k)), entry = (k) => `<button value="${k}">${solid(CATALOG[k].icon)}${CATALOG[k].title}</button>`;
+const groupOf = (k) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(k)), entry = (k, draw = solid) => `<button value="${k}">${draw(CATALOG[k].icon)}${CATALOG[k].title}</button>`;
 $('.dock').innerHTML = `<glass-tabbar label="Element" value="${current}" backdrop="#scene"></glass-tabbar><glass-button id="all" label="All elements" backdrop="#scene">${solid('all')}</glass-button>
-  <glass-menu id="everything" for="all" label="All elements" value="${current}" backdrop="#scene">${Object.entries(GROUPS).map(([g, l]) => `<small>${g}</small>${l.map(entry).join('')}`).join('<hr>')}</glass-menu>`;
+  <glass-menu id="everything" for="all" label="All elements" value="${current}" backdrop="#scene">${Object.entries(GROUPS).map(([g, l]) => `<small>${g}</small>${l.map((k) => entry(k, thin)).join('')}`).join('<hr>')}</glass-menu>`;
 const dock = $('.dock glass-tabbar'), everything = $('#everything');
-function fill(k) { const g = groupOf(k); if (dock.dataset.group !== g) { const again = !!dock.dataset.group; dock.dataset.group = g; dock.innerHTML = GROUPS[g].map(entry).join(''); if (again) play(dock, [{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: soft.duration, easing: soft.easing }); } dock.value = k; everything.value = k; }
+function fill(k) { const g = groupOf(k); if (dock.dataset.group !== g) { const again = !!dock.dataset.group; dock.dataset.group = g; dock.innerHTML = GROUPS[g].map((k) => entry(k)).join(''); if (again) play(dock, [{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: soft.duration, easing: soft.easing }); } dock.value = k; everything.value = k; }
 function go(k) { const a = keys.indexOf(current), b = keys.indexOf(k); if (a === b) return; fill(k); show(k, Math.sign(b - a)); }
 fill(current);
 dock.addEventListener('change', () => go(dock.value)); everything.addEventListener('change', () => go(everything.value));

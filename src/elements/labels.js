@@ -3,7 +3,7 @@
 // Layout is read once and kept; a moving lens only copies finished pictures.
 
 const icons = new Map();
-function icon(svg, colour, w, h, ready) {
+export function icon(svg, colour, w, h, ready) {
   const key = `${colour}|${w}x${h}|${svg.outerHTML}`;
   let img = icons.get(key);
   if (!img) {

@@ -1,13 +1,14 @@
 // What the studio can show: markup, the settings that make sense for each control, and what it does to the scene.
-import { icon, solid } from './icons.js';
+import { icon, solid, thin } from './icons.js';
 
 const P = {
   refraction: ['Refraction', 0, 1.8, 1, 0.01], edge: ['Edge width', 0.05, 0.5, 0.21, 0.01], dispersion: ['Colour split', 0, 1, 0.12, 0.01],
   magnify: ['Magnification', 0.8, 1.5, 1, 0.01], frost: ['Frost', 0, 12, 0, 0.1], milk: ['Milk', 0, 1, 0.3, 0.01], highlight: ['Rim light', 0, 2, 1, 0.01], shade: ['Inner shade', 0, 2.5, 1, 0.01],
   glow: ['Colour glow', 0, 3, 1, 0.05], lift: ['Press size', 1, 2.2, 1.55, 0.01], stretch: ['Stretch', 0, 2, 1, 0.01], shadow: ['Shadow', 0, 3, 1, 0.05], radius: ['Corner radius', 0, 60, 32, 1],
 };
-const use = (names, over = {}) => names.map((n) => { const [label, min, max, def, step] = P[n]; return { name: n, label, min, max, def: over[n] ?? def, step }; });
+const use = (names, over = {}) => names.map((n) => { const [label, min, max, def, step] = P[n], d = over[n] ?? def; return { name: n, label, min, max: d >= max && n === 'frost' ? 40 : max, def: d, step }; });
 const LENS = ['refraction', 'edge', 'dispersion', 'magnify', 'lift', 'stretch', 'highlight', 'shade', 'glow'];
+const THICK = ['milk', 'frost', 'refraction', 'edge', 'dispersion', 'highlight', 'shadow'];
 const SHEET = ['refraction', 'edge', 'dispersion', 'milk', 'frost', 'highlight', 'shade', 'shadow'];
 
 /** The dock shows one group at a time; the menu beside it has them all. */
@@ -45,17 +46,18 @@ export const CATALOG = {
     act: (el, s) => { const r = el.getBoundingClientRect(); s.ripple(r.left + r.width / 2, r.top + r.height / 2, 30); },
   },
   menu: {
-    title: 'Menu', icon: 'menu', tag: 'glass-menu', caption: 'Shape', params: use([...SHEET, 'radius'], { milk: 0.8, frost: 9, edge: 0.15, dispersion: 0.08, radius: 30 }), press: 'open', options: [],
-    before: `<glass-button id="shape">${solid('wave').replace('<svg', '<svg width="22"')}Shape</glass-button>`,
+    title: 'Menu', icon: 'menu', tag: 'glass-menu', caption: 'Shape', params: use([...THICK, 'radius'], { milk: 1, frost: 18, edge: 0.13, dispersion: 0.05, radius: 34 }), press: 'open', options: [],
+    before: `<glass-button id="shape">${thin('wave').replace('<svg', '<svg width="22"')}Shape</glass-button>`,
     attrs: { for: 'shape', value: 'flat', label: 'Shape' }, event: 'change', read: 'el.value',
-    inner: [['flat', 'Flat'], ['wave', 'Wave'], ['bulge', 'Bulge'], ['pinch', 'Pinch'], ['twist', 'Twist']].map(([v, l]) => `\n  <button value="${v}">${solid(v)}${l}</button>`).join('') + '\n',
+    inner: [['flat', 'Flat'], ['wave', 'Wave'], ['bulge', 'Bulge'], ['pinch', 'Pinch'], ['twist', 'Twist']].map(([v, l]) => `\n  <button value="${v}">${thin(v)}${l}</button>`).join('') + '\n',
     act: (el, s) => s.form(el.value),
   },
   alert: {
-    title: 'Alert', icon: 'alert', tag: 'glass-alert', caption: 'Press the button', params: use([...SHEET, 'radius'], { milk: 0.84, frost: 9, edge: 0.15, dispersion: 0.08, radius: 34 }), press: 'open', options: [],
+    title: 'Alert', icon: 'alert', tag: 'glass-alert', caption: 'Press the button', params: use([...THICK, 'radius'], { milk: 1, frost: 18, edge: 0.13, dispersion: 0.05, radius: 38 }), press: 'open',
+    options: [{ name: 'placement', label: 'Opens', choices: [['', 'From its button'], ['center', 'In the middle']] }],
     before: '<glass-button id="reset-all">Start over</glass-button>',
     attrs: { for: 'reset-all', heading: 'Start over?', message: 'The pattern becomes flat again.' }, event: 'change', read: 'el.value',
-    inner: '\n  <button value="no">Cancel</button>\n  <button value="yes" data-role="destructive">Start over</button>\n',
+    inner: '\n  <button value="yes" data-role="destructive">Start over</button>\n  <button value="no" data-role="cancel">Cancel</button>\n',
     act: (el, s, setView) => { if (el.value === 'yes') { s.form('flat'); s.set({ angle: 0, cell: 48 }); setView('dots'); } },
   },
   sheet: {

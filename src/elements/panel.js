@@ -6,6 +6,15 @@ import { COMMON_ATTRS, GlassElement, rgba } from './base.js';
 export const PANEL_ATTRS = [...COMMON_ATTRS, 'refraction', 'edge', 'dispersion', 'frost', 'highlight', 'shade', 'shadow', 'radius', 'clear', 'milk'];
 const PAD = 36;
 
+// A browser does not show us the page behind a thick surface. The work is shared then: a CSS filter under the canvas blurs the
+// page and sets its tones, the canvas puts a coat on top that lets 40 % through, and together they give the same curve.
+const COAT = [0.95, 0.1], THROUGH = 0.4;
+const veil = ([, , , sat], dark) => [COAT[dark ? 1 : 0] * (1 - THROUGH), THROUGH, 0, sat];
+function under([lift, gain, curve, sat], dark, frost) {
+  const shift = (lift - COAT[dark ? 1 : 0] * (1 - THROUGH)) / THROUGH, slope = (gain + curve) / THROUGH, bright = 2 * shift + slope;
+  return `blur(${(frost * 1.5).toFixed(1)}px) contrast(${(slope / bright).toFixed(3)}) brightness(${bright.toFixed(3)}) saturate(${(sat / THROUGH / slope).toFixed(2)})`;
+}
+
 /** Sheet of glass behind any content. Content stays normal DOM. */
 export class GlassPanel extends GlassElement {
   static observedAttributes = PANEL_ATTRS;
@@ -28,17 +37,23 @@ export class GlassPanel extends GlassElement {
   }
   /** A thin coat in the colour of the theme: keeps words readable over words. */
   coat(a) { return this.hasAttribute('tint') ? undefined : this.dark ? [0.115, 0.125, 0.145, a] : [0.985, 0.985, 0.99, a]; }
+  /** Colours for what lies on the glass. Returns nothing; sets --glass-ink and --glass-red. */
+  setInk(t) {
+    // the theme's on plain glass, the better of black and white on a tint
+    const ink = t && t[3] > 0.5 ? (0.2126 * t[0] ** 2.2 + 0.7152 * t[1] ** 2.2 + 0.0722 * t[2] ** 2.2 > 0.4 ? '#000' : '#fff') : this.dark ? '#fff' : '#000';
+    if (this._ink !== ink) { this.box.style.setProperty('--glass-ink', this._ink = ink); this.box.style.setProperty('--glass-red', this.dark ? '#ff5f57' : '#dc2a22'); }
+  }
   /** `shape`: where the glass is inside the box when it does not fill it ({ x, y, w, h, r }); `look`: defaults on the way from
-   *  one surface to another; `tint`: [r, g, b, a] instead of the attribute. */
-  paintSheet(ctx, g, { shape = null, look = this.constructor.look, tint: over } = {}) {
+   *  one surface to another; `tint`: [r, g, b, a] instead of the attribute; `more`: options handed on to drawGlass.
+   *  A look with a `material` is thick: see GlassPop. */
+  paintSheet(ctx, g, { shape = null, look = this.constructor.look, tint: over, more } = {}) {
     const q = shape || { x: 0, y: 0, w: g.w, h: g.h, r: this.radius }, S = Math.min(q.w, q.h), r = Math.min(q.r, S / 2), clear = this.hasAttribute('clear');
     const milk = clear ? 0 : Math.min(1, Math.max(0, this.num('milk', look.milk)));
     const edge = this.num('edge', look.edge) * Math.min(S, 110), frost = this.num('frost', clear ? 0 : look.frost), amount = this.num('refraction', 1);
     const tint = this.getAttribute('tint'), t = over ?? (tint ? rgba(tint) : null), page = this.plain ? null : this.page.locate(g), known = !!page;
-    // label colour: the theme's on plain glass, the better of black and white on a tint
-    const ink = t && t[3] > 0.5 ? (0.2126 * t[0] ** 2.2 + 0.7152 * t[1] ** 2.2 + 0.0722 * t[2] ** 2.2 > 0.4 ? '#000' : '#fff') : this.dark ? '#fff' : '#000';
-    if (this._ink !== ink) { this.box.style.setProperty('--glass-ink', this._ink = ink); this.box.style.setProperty('--glass-red', this.dark ? '#ff6b62' : '#d9251b'); }
-    this._backdrop(q, known, frost, edge, r, amount, !!shape);
+    this.setInk(t);
+    const mat = look.material?.[this.dark ? 1 : 0];
+    this._backdrop(q, known, frost, edge, r, amount, !!shape, mat);
     if (this.plain) {
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.16)'; ctx.shadowBlur = 10 * g.dpr; ctx.shadowOffsetY = 2 * g.dpr;
       ctx.fillStyle = this.solid ? (tint || (this.dark ? '#2c2c2e' : '#f7f7f8')) : tint || (this.dark ? 'rgba(44,44,46,.78)' : 'rgba(247,247,248,.74)');
@@ -52,9 +67,10 @@ export class GlassPanel extends GlassElement {
       frost: known ? frost : 0, dispersion: known ? this.num('dispersion', look.dispersion) : 0, light: this.num('highlight', 1) * (this.dark ? look.rimDark ?? 1.9 : 1), shade: this.num('shade', 1) * (look.shade ?? 1),
       tint: t ? [t[0], t[1], t[2], t[3] * 0.92] : undefined, page, touch: tp && [tp.x, tp.y, this.lightUp?.x ?? 0],
       shadow: { y: 4, blur: 9, alpha: (this.dark ? 0.28 : 0.13) * s, line: this.dark ? 0.32 : 0.14 },
+      material: mat && (known ? mat : veil(mat, this.dark)), ...more,
     }) === null) this.unreadable();
   }
-  _backdrop(q, known, frost, edge, r, amount, free) {
+  _backdrop(q, known, frost, edge, r, amount, free, mat) {
     let css = 'none';
     // a surface that changes its shape is only blurred on the way (a clip costs nothing); it bends the page again at rest
     const flow = free && this.moving, px = (v) => `${v.toFixed(1)}px`, place = known ? '' : `${flow}|${px(q.x)}|${px(q.y)}|${px(q.w)}|${px(q.h)}|${px(r)}`;
@@ -66,7 +82,8 @@ export class GlassPanel extends GlassElement {
     const g = q;
     if (!known && !this.solid) {
       css = `blur(${this.plain ? Math.max(frost * 3, 12) : frost}px)`;
-      if (refracts && !this.plain && !flow) {
+      if (mat && !this.plain) css = under(mat, this.dark, frost);
+      else if (refracts && !this.plain && !flow) {
         const m = displacementMap(g.w, g.h, r, edge, amount), [img, blur, disp] = this.filter.children;
         if (this._url !== m.url || this._frost !== frost) {
           for (const n of [this.filter, img]) { n.setAttribute('width', g.w); n.setAttribute('height', g.h); }

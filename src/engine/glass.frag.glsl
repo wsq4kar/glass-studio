@@ -25,6 +25,9 @@ uniform vec2  u_fill;           // filled part, from .. to (px)
 uniform vec4  u_fillColour;
 uniform vec4  u_ticks;          // first x, step, count, y
 uniform vec4  u_tickColour;
+uniform vec4  u_mat;            // thick material: lift, gain, curve on luma, and how much of the colour stays
+uniform float u_thick;          // 0: thin glass, 1: thick material
+uniform vec3  u_ink;            // u_marks as content on the glass: opacity, blur in CSS px, share of the bend. 0: marks lie behind it
 uniform float u_height;         // of the drawn box, px
 uniform float u_dpr;            // px per CSS px
 uniform vec4  u_shape;          // centre xy, half size xy (device px)
@@ -101,7 +104,7 @@ vec4 behind(vec2 px, float sigma) {
   vec4 c = vec4(0.0);
   if (u_use.x > 0.5) c = textureLod(u_page, px * u_pageUv.xy + u_pageUv.zw, lodOf(sigma, u_texel.x));
   if (u_use.y > 0.5) c = over(textureLod(u_sheet, px * u_sheetUv.xy + u_sheetUv.zw, lodOf(sigma, u_texel.y)), c);
-  if (u_use.z > 0.5) c = over(textureLod(u_marks, px * u_marksUv.xy + u_marksUv.zw, lodOf(sigma, u_texel.z)), c);
+  if (u_use.z > 0.5 && u_ink.x <= 0.0) c = over(textureLod(u_marks, px * u_marksUv.xy + u_marksUv.zw, lodOf(sigma, u_texel.z)), c);
   if (u_rail.z > 0.0) {
     float soft = 1.0 + 2.5 * sigma * u_dpr;
     float rail = clamp(0.5 - roundBox(px - u_rail.xy, u_rail.zw, min(u_rail.z, u_rail.w)) / soft, 0.0, 1.0);
@@ -120,6 +123,15 @@ vec4 frostAt(vec2 px, float sigma) {
   float r = max(1.5 * sigma, 0.6 / max(u_texel.x, 1.0)) * u_dpr;
   vec4 acc = behind(px, sigma) * 2.0;
   for (int k = 0; k < 6; k++) { float a = float(k) * 1.0471976 + 0.5236; acc += behind(px + vec2(cos(a), sin(a)) * r, sigma); }
+  return acc / 8.0;
+}
+// content on the glass, bent by its edge like everything else
+vec4 inkAt(vec2 px, float soft) {
+  vec2 uv = px * u_marksUv.xy + u_marksUv.zw;
+  if (soft <= 0.05) return textureLod(u_marks, uv, 0.0);
+  float lod = lodOf(soft, u_texel.z), r = 1.5 * soft * u_dpr;
+  vec4 acc = textureLod(u_marks, uv, lod) * 2.0;
+  for (int k = 0; k < 6; k++) { float a = float(k) * 1.0471976; acc += textureLod(u_marks, uv + vec2(cos(a), sin(a)) * r * u_marksUv.xy, lod); }
   return acc / 8.0;
 }
 float gaussianEdge(float x) {
@@ -143,8 +155,9 @@ float bezelShift(float x) {
 }
 
 // Everything that depends on the place in the glass but not on what is behind it, worked out once per pixel
-struct Light { float veil, shade, bottom, tint, line, env, lit, rim, touch; };
+struct Light { float veil, shade, bottom, tint, line, env, lit, rim, touch, lip; };
 vec3 shadeOne(vec3 seen, vec3 env, Light g) {
+  vec3 raw = seen;
   vec4 F = mix(vec4(0.592, 0.4, 0.0, 0.9), vec4(0.125, 0.97, 0.60, 0.75), u_tone);
   vec3 clearFace = seen + (1.0 - seen) * g.veil;
   seen = u_clear > 0.999 ? clearFace : mix(face(seen, F), clearFace, u_clear);
@@ -154,6 +167,14 @@ vec3 shadeOne(vec3 seen, vec3 env, Light g) {
   seen *= g.line;
   seen = mix(seen, env + (1.0 - env) * g.lit, g.env);
   seen += (1.0 - seen) * g.rim;
+  if (u_thick > 0.0) {
+    // brightness is squeezed into a narrow band that suits the text, colour stays: a menu over a sunset is peach, not grey
+    float l = dot(raw, LUMA);
+    vec3 m = clamp(vec3(u_mat.x + l * (u_mat.y + u_mat.z * l)) + (raw - vec3(l)) * u_mat.w, 0.0, 1.0);
+    if (u_tint.a > 0.0) m = mix(m, u_tint.rgb, g.tint);
+    seen = mix(seen, m, u_thick);
+    seen += (1.0 - seen) * g.lip;
+  }
   seen += (1.0 - seen) * g.touch;
   seen = mix(seen, u_tone > 0.5 ? vec3(0.17, 0.17, 0.18) : vec3(0.965, 0.965, 0.972), u_solid);
   return mix(seen, vec3(1.0), u_white);
@@ -224,8 +245,18 @@ void main() {
   float pd = length(p - u_touch.xy) / (0.6 * S + 24.0 * px);
   g.touch = u_touch.z * 0.18 * exp(-pd * pd);
 
+  // thick material: a bright lip on the edge, widest where the edge faces up or down
+  float lw = mix(0.95, 1.55, abs(up)) * px, lx = within / lw;
+  g.lip = u_thick * u_light * clamp(mix(mix(0.75, 1.5, abs(up)), mix(0.15, 0.30, abs(up)), u_tone) * exp(-lx * lx) + mix(0.16, 0.035, u_tone) * exp(-within / (3.2 * px)), 0.0, 1.0);
+
   vec3 k = shadeOne(K, envK, g);
   float through = clamp(dot(shadeOne(W, envW, g) - k, vec3(1.0 / 3.0)), 0.0, 1.0);   // share of the page that shows through
+  if (u_ink.x > 0.0) {
+    // nearer to the eye than the page, so bent less, and out of focus where the glass is steep
+    float steep = 1.0 - smoothstep(0.0, 0.75, x);
+    vec4 ink = inkAt(mix(p, at, u_ink.z), u_ink.y + 3.5 * u_ink.z * steep) * u_ink.x;
+    k = ink.rgb + k * (1.0 - ink.a); through *= 1.0 - ink.a;
+  }
   float a = cover * (1.0 - through) + (1.0 - cover) * dark;
   outColor = vec4(min(k * cover, vec3(a)), a);
 }

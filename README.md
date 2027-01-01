@@ -51,7 +51,7 @@
     <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/alert-dark.webp"><img src="docs/alert-light.webp" alt="Alert: a question grows out of its button"></picture></td>
   </tr>
   <tr>
-    <td><b>Menu</b><br>The button itself flows into a list. Press, slide, let go.</td>
+    <td><b>Menu</b><br>The button turns into a drop and the drop into a list. Press, slide, let go.</td>
     <td><b>Alert</b><br>A question that grows out of the button that asks it.</td>
   </tr>
   <tr>
@@ -71,12 +71,12 @@ Every picture here is rendered by the engine itself.
 Two lines are enough:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.4.1/dist/glass-studio.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/wsq4kar/glass-studio@0.5.0/dist/glass-studio.js"></script>
 
 <glass-slider min="0" max="100" value="50" label="Volume"></glass-slider>
 ```
 
-One file, 30 KB gzipped, no dependencies. In the [studio](https://wsq4kar.github.io/glass-studio/), press **Get the code** and take the control with your settings as
+One file, 32 KB gzipped, no dependencies. In the [studio](https://wsq4kar.github.io/glass-studio/), press **Get the code** and take the control with your settings as
 
 - **HTML** with a CDN link,
 - a **React** component,
@@ -95,7 +95,7 @@ With a bundler: `npm install github:wsq4kar/glass-studio`, then `import 'glass-s
 | `<glass-button>` | `click` | `type="submit"` |
 | `<glass-panel>` | | `radius`; any content inside |
 | `<glass-menu>` | `value`, `change` / `close` | `for`: id of the button it grows out of; children are `<button value="…">`, `<hr>` and `<small>`; with a `value` the current item gets a tick; `data-role="destructive"` is red |
-| `<glass-alert>` | `value`, `change` / `close` | `for`, `heading`, `message`; children are `<button value="…">`, with `data-role="destructive"` or `"primary"`; from code: `alert.show(button)` or `alert.show()` for the middle of the screen |
+| `<glass-alert>` | `value`, `change` / `close` | `for`, `heading`, `message`; children are `<button value="…">`, with `data-role="destructive"`, `"primary"` or `"cancel"`. Out of its button it is narrow with the answers on top of each other; with `placement="center"`, or from code with `alert.show()`, it stands in the middle with two answers side by side |
 | `<glass-sheet>` | `open`, `detent`, `change` / `close` | `for`; `detents="50% 100%"`: heights it rests at; `persistent`: cannot be flung away; `inline`: stays inside its parent |
 | `<glass-search>` | `value`, `input` / `change` | `placeholder`, `label`, `side="start"`, `open` |
 
@@ -118,7 +118,7 @@ Everything has a default, so a control without attributes already works.
 | `stretch` | how much it deforms on the move | the same, and buttons |
 | `magnify` | how much it enlarges | slider, switch, segments, tab bar |
 | `glow` | colour that spills around the lens | slider, switch, tab bar |
-| `milk`, `frost` | milkiness and blur; more of both keeps text readable over busy content | panels, buttons, tab bar |
+| `milk`, `frost` | milkiness and blur; more of both keeps text readable over busy content | panels, buttons, tab bar, menu, alert, sheet, search |
 | `backdrop` | selector of a picture, canvas or video behind the control, for real refraction in every browser | everywhere |
 
 ## Speed
@@ -143,7 +143,9 @@ The slider follows the native one in Apple's WWDC25 session [Build a UIKit app w
 
 The tab bar follows the same session (2:20) and an iOS 27 capture: the height of the bar, a mark wider than its item, a lens 1.28 times as high that shows the bar at 0.87 of its size, and a stretch of up to 28 % on the way.
 
-Menu and alert follow the session frame by frame (13:32 and 14:33): the label of the button is gone after 0.05 s, the content stands after 0.3 s, and the way back takes 0.2 s. The sheet (14:20) floats 8 pt from the edges and closes that gap on the way up; the search button (16:17) needs 0.25 s to become a field.
+Menu and alert follow three sessions. Their shape comes from [Build a SwiftUI app with the new design](https://developer.apple.com/videos/play/wwdc2025/323/) (16:41) and the alert in the [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/alerts): where icons and words start, rows, corners, capsules 14 pt from the edge. The motion comes from [Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) (5:05): a flash, a drop over the button, almost full size after 0.15 s, while the content starts about 1.5 times too large and is bent by the edge until it settles. The glass itself is fitted to pairs of frames, the same place without and with the menu, to within about 2 %: brightness is squeezed into a narrow band that suits the text and the colour of the page stays. So a menu over a sunset is peach, not grey.
+
+The sheet (14:20) floats 8 pt from the edges and closes that gap on the way up; the search button (16:17) needs 0.25 s to become a field.
 
 Apple publishes no parameters, so the optics and springs are fitted, not copied. Expect it to be very close, not identical to the pixel. How far a flicked thumb glides is our own guess.
 

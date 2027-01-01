@@ -172,9 +172,10 @@ export function drawGlass(ctx, g, o) {
   for (const [i, l] of [[1, o.sheet], [2, o.marks]]) {
     if (!l || still) { unused(i); continue; }
     const e = texture(r, i, l.owner, l.slot, l.version, () => l.canvas());
-    // the layer starts where the control's own canvas starts and is shown `scale` times as large around the middle of the lens
-    const s = l.scale ?? 1, ax = dpr / e.w / s, ay = dpr / e.h / s;
-    use[i] = 1; texel[i] = dpr / s; uv[i] = [ax / k, ay / k, ax * (ox - cx) + ((cx + g.px) * dpr) / e.w, ay * (oy - cy) + ((cy + g.py) * dpr) / e.h];
+    // the layer starts at `from` (default: where the control's own canvas starts) and is shown `scale` times as large around `about`
+    // (default: the middle of the lens)
+    const s = l.scale ?? 1, ld = l.dpr ?? dpr, ax = ld / e.w / s, ay = ld / e.h / s, [mx, my] = l.about ?? [cx, cy], [fx, fy] = l.from ?? [-g.px, -g.py];
+    use[i] = 1; texel[i] = ld / s; uv[i] = [ax / k, ay / k, ax * (ox - mx) + ((mx - fx) * ld) / e.w, ay * (oy - my) + ((my - fy) * ld) / e.h];
   }
 
   if (canvas.width < W || canvas.height < H) { canvas.width = Math.max(canvas.width, Math.ceil(W / 32) * 32); canvas.height = Math.max(canvas.height, Math.ceil(H / 32) * 32); }
@@ -188,6 +189,8 @@ export function drawGlass(ctx, g, o) {
     gl.uniform2f(u.u_fill, t.fill ? X(t.fill[0]) : 0, t.fill ? X(t.fill[1]) : 0); gl.uniform4f(u.u_fillColour, ...pre(t.fillColour ?? NONE));
     gl.uniform4f(u.u_ticks, ...(t.ticks ? [X(t.ticks[0]), t.ticks[1] * k, t.ticks[2], Y(t.ticks[3])] : NONE)); gl.uniform4f(u.u_tickColour, ...pre(t.tickColour ?? NONE));
   } else gl.uniform4f(u.u_rail, 0, 0, 0, 0);
+  gl.uniform4f(u.u_mat, ...(o.material ?? NONE)); gl.uniform1f(u.u_thick, o.material ? o.thick ?? 1 : 0);
+  gl.uniform3f(u.u_ink, ...(use[2] && o.ink ? o.ink : [0, 0, 0]));
   gl.uniform1f(u.u_height, H);
   gl.uniform1f(u.u_dpr, k);
   gl.uniform4f(u.u_shape, X(cx), Y(cy), (o.w / 2) * k, (o.h / 2) * k);
