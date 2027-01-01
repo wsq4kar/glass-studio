@@ -46,14 +46,14 @@ export const CATALOG = {
     act: (el, s) => { const r = el.getBoundingClientRect(); s.ripple(r.left + r.width / 2, r.top + r.height / 2, 30); },
   },
   menu: {
-    title: 'Menu', icon: 'menu', tag: 'glass-menu', scale: 1, caption: 'Shape', params: use([...THICK, 'radius'], { milk: 1, frost: 18, edge: 0.13, dispersion: 0.05, radius: 34 }), press: 'open', options: [],
+    title: 'Menu', icon: 'menu', tag: 'glass-menu', scale: 1, caption: 'Shape', params: use([...THICK, 'radius'], { milk: 1, frost: 18, edge: 0.13, dispersion: 0, radius: 34 }), press: 'open', options: [],
     before: `<glass-button id="shape">${thin('wave').replace('<svg', '<svg width="22"')}Shape</glass-button>`,
     attrs: { for: 'shape', value: 'flat', label: 'Shape' }, event: 'change', read: 'el.value',
     inner: [['flat', 'Flat'], ['wave', 'Wave'], ['bulge', 'Bulge'], ['pinch', 'Pinch'], ['twist', 'Twist']].map(([v, l]) => `\n  <button value="${v}">${thin(v)}${l}</button>`).join('') + '\n',
     act: (el, s) => s.form(el.value),
   },
   alert: {
-    title: 'Alert', icon: 'alert', tag: 'glass-alert', scale: 1, caption: 'Press the button', params: use([...THICK, 'radius'], { milk: 1, frost: 18, edge: 0.13, dispersion: 0.05, radius: 38 }), press: 'open',
+    title: 'Alert', icon: 'alert', tag: 'glass-alert', scale: 1, caption: 'Press the button', params: use([...THICK, 'radius'], { milk: 1, frost: 18, edge: 0.13, dispersion: 0, radius: 38 }), press: 'open',
     options: [{ name: 'placement', label: 'Opens', choices: [['', 'From its button'], ['center', 'In the middle']] }],
     before: '<glass-button id="reset-all">Start over</glass-button>',
     attrs: { for: 'reset-all', heading: 'Start over?', message: 'The pattern becomes flat again.' }, event: 'change', read: 'el.value',

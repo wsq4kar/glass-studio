@@ -13,7 +13,7 @@ export class GlassMenu extends GlassPop {
   static observedAttributes = [...GlassPop.observedAttributes, 'value'];
   static menu = true;
   static round = 34;
-  static look = { material: THICK, milk: 1, frost: 18, edge: 0.13, dispersion: 0.05, shade: 0.5 };
+  static look = { material: THICK, milk: 1, frost: 18, edge: 0.13, dispersion: 0, shade: 0.5 };
   constructor() {
     super(`.c{width:var(--glass-menu-width,250px);padding:8px 0;box-sizing:border-box;overflow:hidden auto;font:400 16px/22px ${FONT};-webkit-user-select:none;user-select:none;touch-action:none}
       .hl{position:absolute;left:8px;right:8px;top:0;height:42px;border-radius:21px;background:var(--glass-ink);opacity:0;transition:opacity .1s}

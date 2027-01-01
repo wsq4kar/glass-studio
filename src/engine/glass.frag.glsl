@@ -158,6 +158,7 @@ float bezelShift(float x) {
 struct Light { float veil, shade, bottom, tint, line, env, lit, rim, touch, lip; };
 vec3 shadeOne(vec3 seen, vec3 env, Light g) {
   vec3 raw = seen;
+  if (u_thick < 0.999) {
   vec4 F = mix(vec4(0.592, 0.4, 0.0, 0.9), vec4(0.125, 0.97, 0.60, 0.75), u_tone);
   vec3 clearFace = seen + (1.0 - seen) * g.veil;
   seen = u_clear > 0.999 ? clearFace : mix(face(seen, F), clearFace, u_clear);
@@ -167,6 +168,7 @@ vec3 shadeOne(vec3 seen, vec3 env, Light g) {
   seen *= g.line;
   seen = mix(seen, env + (1.0 - env) * g.lit, g.env);
   seen += (1.0 - seen) * g.rim;
+  }
   if (u_thick > 0.0) {
     // brightness is squeezed into a narrow band that suits the text, colour stays: a menu over a sunset is peach, not grey
     float l = dot(raw, LUMA);
@@ -232,7 +234,7 @@ void main() {
   // rim light: Fresnel reflection of what lies just outside, lit from above, weaker on the far rim
   g.env = 0.0; g.lit = 0.0;
   vec3 envK = vec3(0.0), envW = vec3(1.0);
-  if (within < 7.0 * px && u_white < 0.999) {
+  if (within < 7.0 * px && u_white < 0.999 && u_thick < 0.999) {
     float gx = u_opt.y * u_opt.w * pow(1.0 - x, u_opt.w - 1.0), nz = inversesqrt(1.0 + gx * gx);
     float fres = pow(1.0 - nz, 5.0) * (1.0 - smoothstep(0.0, 1.4 * px, within)) + 0.04 * (1.0 - smoothstep(0.0, 7.0 * px, within));
     vec4 e = behind(p + n * (within + 3.0 * px), 1.2);

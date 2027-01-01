@@ -10,15 +10,16 @@ import { CDN, html, react, single } from '../studio/snippet.js';
 const site = await serve(), engine = await readFile('dist/glass-studio.js', 'utf8');
 // Drawing in software keeps several cores busy per page: fewer workers then. With a GPU (CHROME_ARGS) all of this takes seconds
 const args = (process.env.CHROME_ARGS || '--use-angle=swiftshader --enable-unsafe-swiftshader').split(' '), workers = process.env.CHROME_ARGS ? 6 : Math.min(3, Math.max(2, availableParallelism() - 1));
+const dpr = process.env.CHROME_ARGS ? 2 : 1;             // a processor has a quarter of the pixels to draw then
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args });
 const ok = (v, what) => { if (!v) throw new Error(what); };
 async function page(body, { ctx = {}, init, imports = '' } = {}) {
-  const c = await browser.newContext({ viewport: { width: 700, height: 420 }, deviceScaleFactor: 2, ...ctx }), p = await c.newPage(), errors = [];
+  const c = await browser.newContext({ viewport: { width: 700, height: 420 }, deviceScaleFactor: dpr, ...ctx }), p = await c.newPage(), errors = [];
   p.on('pageerror', (e) => errors.push(String(e))); p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await p.route('https://cdn.jsdelivr.net/**', (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: engine }));
   await p.route('http://blank.test/', (r) => r.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8"><body style="margin:60px">${imports}${body}` }));
   if (init) await p.addInitScript(init);
-  await p.goto('http://blank.test/');
+  await p.goto('http://blank.test/', { timeout: 90000 });
   return { p, errors, close: () => c.close() };
 }
 const lib = `<script type="module" src="${CDN}"></script>`;
@@ -95,7 +96,7 @@ const tests = {
   },
   async 'glass bends the picture behind it'() {
     const bg = `<canvas id="bg" width="560" height="120" style="position:absolute;left:60px;top:60px"></canvas><script>{const g=bg.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,560,120);g.fillStyle='#06c';for(let y=4;y<120;y+=8)g.fillRect(0,y,560,2)}</script>`;
-    const { p, errors, close } = await page(`${bg}<glass-slider pressed backdrop="#bg" value="50" label="A" glow="0"></glass-slider>`, { imports: lib });
+    const { p, errors, close } = await page(`${bg}<glass-slider pressed backdrop="#bg" value="50" label="A" glow="0"></glass-slider>`, { imports: lib, ctx: { deviceScaleFactor: 2 } });
     await settle(p);
     const read = () => p.evaluate(() => { const c = document.querySelector('glass-slider').canvas; return [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data]; });
     const a = await read(); await p.evaluate(() => document.querySelector('glass-slider').setAttribute('refraction', '0')); await settle(p); const b = await read();
@@ -119,7 +120,7 @@ const tests = {
   },
   async 'speed: late frames simplify glass in motion, and it is sharp again at rest'() {
     const clock = () => { const raf = window.requestAnimationFrame.bind(window); let t = 0, n = 0; window.slow = false; window.requestAnimationFrame = (f) => raf(() => { if (!n++) queueMicrotask(() => { n = 0; }); if (n === 1) t += window.slow ? 42 : 16.7; f(t); }); };
-    const { p, errors, close } = await page(`<glass-slider pressed value="50" label="A"></glass-slider><script type="module">import { quality } from '${CDN}'; window.level = quality; const e = document.querySelector('glass-slider'); window.keep = () => { e.thumb.v = 0; e.thumb.lag.x = 20 * Math.sin(performance.now() / 90); e.redraw(); };</script>`, { init: clock });
+    const { p, errors, close } = await page(`<glass-slider pressed value="50" label="A"></glass-slider><script type="module">import { quality } from '${CDN}'; window.level = quality; const e = document.querySelector('glass-slider'); window.keep = () => { e.thumb.v = 0; e.thumb.lag.x = 20 * Math.sin(performance.now() / 90); e.redraw(); };</script>`, { init: clock, ctx: { deviceScaleFactor: 2 } });
     await settle(p); const shake = (n) => p.evaluate((n) => new Promise((d) => { const f = () => { window.keep(); --n > 0 ? setTimeout(f, 4) : d(); }; f(); }), n);
     await shake(60); ok(await p.evaluate(() => window.level()) === 0, 'simplified without a reason');
     await p.evaluate(() => { window.slow = true; window.timer = setInterval(window.keep, 4); }); await until(p, () => window.level() > 0, 'late frames are noticed'); await p.evaluate(() => clearInterval(window.timer));
@@ -153,7 +154,7 @@ const tests = {
     const at = async (scheme, colour) => { const { p, errors, close } = await page(`<canvas id="bg" width="700" height="420" style="position:fixed;left:0;top:0"></canvas><script>{const g=bg.getContext('2d');g.fillStyle='${colour}';g.fillRect(0,0,700,420)}</script><glass-button id="m" backdrop="#bg">M</glass-button><glass-menu for="m" backdrop="#bg" scheme="${scheme}"><button value="a">A</button><button value="b">B</button></glass-menu>`, { imports: lib });
       await settle(p); await p.evaluate(() => document.querySelector('glass-menu').show()); await until(p, () => { const m = document.querySelector('glass-menu'); return m.p.x > 0.99 && !m._raf; }, 'menu stands');
       const c = await p.evaluate(() => { const m = document.querySelector('glass-menu'), c = m.canvas, k = c.width / parseFloat(c.style.width), d = c.getContext('2d').getImageData(Math.round((56 + m.dst.x + m.dst.w - 24) * k), Math.round((56 + m.dst.y + m.dst.h / 2) * k), 1, 1).data; return [...d]; }); ok(!errors.length, errors[0]); await close(); return c; };
-    const lum = (c) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255, [lw, lo, dw, dg, dk] = await Promise.all([at('light', '#fff'), at('light', '#e08040'), at('dark', '#fff'), at('dark', '#1d5a20'), at('dark', '#000')]);
+    const lum = (c) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255, lw = await at('light', '#fff'), lo = await at('light', '#e08040'), dw = await at('dark', '#fff'), dg = await at('dark', '#1d5a20'), dk = await at('dark', '#000');
     ok(lum(lw) > 0.94 && lum(lo) > 0.78, `light: ${lw} | ${lo}`); ok(lo[0] - lo[2] > 50, `a warm page leaves the light menu grey: ${lo}`); ok(lum(dw) < 0.3 && lum(dk) < 0.16, `dark: ${dw} | ${dk}`); ok(dg[1] - dg[0] > 20, `a green page leaves the dark menu grey: ${dg}`);
   },
   async 'alert: out of its button the answers are stacked, in the middle they stand side by side'() {

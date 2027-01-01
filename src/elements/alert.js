@@ -11,7 +11,7 @@ const FONT = '-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Helvetica N
 export class GlassAlert extends GlassPop {
   static observedAttributes = [...GlassPop.observedAttributes, 'heading', 'message'];
   static round = 38;
-  static look = { material: THICK, milk: 1, frost: 18, edge: 0.13, dispersion: 0.05, shade: 0.5 };
+  static look = { material: THICK, milk: 1, frost: 18, edge: 0.13, dispersion: 0, shade: 0.5 };
   constructor() {
     super(`.c{width:238px;padding:22px 14px 14px;box-sizing:border-box;overflow:auto;font:500 16px/21px ${FONT}}
       h2{margin:0 10px;font:600 16px/21px ${FONT}}p{margin:0 10px}h2:empty,p:empty{display:none}h2:not(:empty)+p{margin-top:3px;font-weight:400;opacity:.75}
