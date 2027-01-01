@@ -4,7 +4,7 @@ import { GlassPop, THICK } from './pop.js';
 const FONT = '-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Helvetica Neue",Arial,sans-serif';
 
 /**
- * Measured on the menus in WWDC25 323 (16:41) and 284 (13:47), in parts of the row height, which is 42 pt there and 44 px here:
+ * Measured on the menus in WWDC25 323 (16:41) and 284 (13:47), in pt there and in px here: rows of 42, words of 16,
  * 250 pt wide, icons centred 34 pt and words starting 58 pt from the edge, lines 22 pt short on both sides, corners of 34 pt.
  * Icons should be outlines about 1.6 px thick, like the system's.
  *
@@ -15,9 +15,9 @@ export class GlassMenu extends GlassPop {
   static round = 34;
   static look = { material: THICK, milk: 1, frost: 18, edge: 0.13, dispersion: 0.05, shade: 0.5 };
   constructor() {
-    super(`.c{width:var(--glass-menu-width,250px);padding:8px 0;box-sizing:border-box;overflow:hidden auto;font:400 17px/22px ${FONT};-webkit-user-select:none;user-select:none;touch-action:none}
-      .hl{position:absolute;left:8px;right:8px;top:0;height:44px;border-radius:22px;background:var(--glass-ink);opacity:0;transition:opacity .1s}
-      ::slotted(button){all:unset;position:relative;box-sizing:border-box;display:flex;align-items:center;gap:13px;width:100%;min-height:44px;padding:11px 32px 11px 24px;cursor:default}
+    super(`.c{width:var(--glass-menu-width,250px);padding:8px 0;box-sizing:border-box;overflow:hidden auto;font:400 16px/22px ${FONT};-webkit-user-select:none;user-select:none;touch-action:none}
+      .hl{position:absolute;left:8px;right:8px;top:0;height:42px;border-radius:21px;background:var(--glass-ink);opacity:0;transition:opacity .1s}
+      ::slotted(button){all:unset;position:relative;box-sizing:border-box;display:flex;align-items:center;gap:13px;width:100%;min-height:42px;padding:10px 32px 10px 24px;cursor:default}
       ::slotted(button[disabled]){opacity:.3}::slotted(button[data-role="destructive"]){color:var(--glass-danger,var(--glass-red))}
       ::slotted(button[aria-checked]){padding-left:43px}
       ::slotted(button[aria-checked="true"])::before{content:"";position:absolute;left:9px;top:calc(50% - 12px);width:24px;height:24px;background:currentColor;-webkit-mask:var(--tick) center/24px no-repeat;mask:var(--tick) center/24px no-repeat}
@@ -54,7 +54,7 @@ export class GlassMenu extends GlassPop {
       if (b.tagName === 'HR') b.setAttribute('role', 'separator'); if (b.tagName !== 'BUTTON') continue;
       b.type = 'button'; b.tabIndex = -1; b.setAttribute('role', choice ? 'menuitemradio' : 'menuitem');
       if (choice) b.setAttribute('aria-checked', String(b.value === this.value)); else b.removeAttribute('aria-checked');
-      for (const s of b.querySelectorAll('svg')) { if (!s.hasAttribute('width')) { s.setAttribute('width', 22); s.setAttribute('height', 22); } s.style.flex = 'none'; }
+      for (const s of b.querySelectorAll('svg')) { if (!s.hasAttribute('width')) { s.setAttribute('width', 21); s.setAttribute('height', 21); } s.style.flex = 'none'; }
     }
   }
   _under(e) { return this.items.find((b) => { const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY < r.bottom; }) || null; }

@@ -13,10 +13,10 @@ export class GlassAlert extends GlassPop {
   static round = 38;
   static look = { material: THICK, milk: 1, frost: 18, edge: 0.13, dispersion: 0.05, shade: 0.5 };
   constructor() {
-    super(`.c{width:250px;padding:22px 14px 14px;box-sizing:border-box;overflow:auto;font:500 16px/21px ${FONT}}
-      h2{margin:0 10px;font:600 17px/22px ${FONT}}p{margin:0 10px}h2:empty,p:empty{display:none}h2:not(:empty)+p{margin-top:3px;font-weight:400;opacity:.75}
+    super(`.c{width:238px;padding:22px 14px 14px;box-sizing:border-box;overflow:auto;font:500 16px/21px ${FONT}}
+      h2{margin:0 10px;font:600 16px/21px ${FONT}}p{margin:0 10px}h2:empty,p:empty{display:none}h2:not(:empty)+p{margin-top:3px;font-weight:400;opacity:.75}
       .b{display:grid;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:17px}
-      .mid{width:300px;font:400 17px/22px ${FONT}}.mid h2,.mid p{margin-left:8px;margin-right:8px}.mid h2:not(:empty)+p{margin-top:9px}.mid .b{margin-top:22px}.mid .b.two{grid-auto-flow:column}
+      .mid{width:300px;font:400 17px/22px ${FONT}}.mid h2,.mid p{margin-left:8px;margin-right:8px}.mid h2{font:600 17px/22px ${FONT}}.mid h2:not(:empty)+p{margin-top:9px}.mid .b{margin-top:22px}.mid .b.two{grid-auto-flow:column}
       ::slotted(button){all:unset;box-sizing:border-box;min-height:48px;padding:8px 14px;border-radius:24px;display:grid;place-items:center;text-align:center;font:500 17px/22px ${FONT};background:rgba(120,120,128,.17);cursor:default;transition:background .15s}
       .night ::slotted(button){background:rgba(120,120,128,.3)}::slotted(button:hover){background:rgba(120,120,128,.25)}.night ::slotted(button:hover){background:rgba(120,120,128,.38)}::slotted(button:active),.night ::slotted(button:active){background:rgba(120,120,128,.48)}
       ::slotted(button[data-role="destructive"]){color:var(--glass-danger,var(--glass-red))}
